@@ -88,11 +88,11 @@ public static class ExclusionWorker {
    try{
     bypass=WinDivertOpen("false",0,-30000,8);if(!Valid(bypass))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());lock(health)health.Ready=true;SafePublish(health);if(startup!=null){startup();startup=null;}
     using(var paths=new ProcessPaths())using(var watcher=new ReloadWatch(capture,identity,stop)){
-     byte[] packet=new byte[65575],address=new byte[80];
+     var owners=new Dictionary<Tuple<bool,int,string,int,string,int>,int>();var ownerWindow=Stopwatch.StartNew();byte[] packet=new byte[65575],address=new byte[80];
      while(!stop.IsCancellationRequested&&!watcher.Changed){
       uint length;if(!WinDivertRecv(capture,packet,(uint)packet.Length,out length,address)){if(watcher.Changed||stop.IsCancellationRequested)break;throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());}
       bool selected=false;
-      try{bool tcp;int family,port,rp;string local,remote;if(Tuple(packet,(int)length,(address[10]&2)!=0,out tcp,out family,out local,out port,out remote,out rp)){int pid=Owner(tcp,family,local,port,remote,rp);selected=pid!=0&&Exclusions.Matches(c,paths.Get(pid));}}catch(Exception e){lock(health)health.Warning="Не удалось определить владельца пакета: "+e.Message;}
+      try{bool tcp;int family,port,rp;string local,remote;if(Tuple(packet,(int)length,(address[10]&2)!=0,out tcp,out family,out local,out port,out remote,out rp)){if(ownerWindow.ElapsedMilliseconds>=250||owners.Count>=4096){owners.Clear();ownerWindow.Restart();}var key=System.Tuple.Create(tcp,family,local,port,tcp?remote:null,tcp?rp:0);int pid;if(!owners.TryGetValue(key,out pid)){pid=Owner(tcp,family,local,port,remote,rp);if(pid!=0)owners[key]=pid;}selected=pid!=0&&Exclusions.Matches(c,paths.Get(pid));}}catch(Exception e){lock(health)health.Warning="Не удалось определить владельца пакета: "+e.Message;}
       uint sent;if(!WinDivertSend(selected?bypass:capture,packet,length,out sent,address)){if(!WinDivertSend(capture,packet,length,out sent,address))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());selected=false;lock(health)health.Warning="Пакет отправлен обычным путём: отправка в обход не удалась";}
       if(selected)Interlocked.Increment(ref health.Bypassed);else Interlocked.Increment(ref health.Processed);
      }
