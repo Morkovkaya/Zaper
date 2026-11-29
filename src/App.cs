@@ -48,8 +48,8 @@ public class MainForm:Form {
   sidebar.Controls.Add(new Label {Text="Zaper",Name="brand",Width=165,Height=48});
   sidebar.Controls.Add(new Label {Text="Управление подключением",Width=165,Height=52,ForeColor=UiTheme.Muted});
   var content=new Panel {Dock=DockStyle.Fill,Padding=new Padding(22,20,22,12)};
-  var journal=new Panel {Dock=DockStyle.Bottom,Height=164,Padding=new Padding(22,0,22,14)};
-  log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",9);var journalTitle=new Label {Text="Журнал операций",Dock=DockStyle.Top,Height=28};progress.Dock=DockStyle.Bottom;progress.Height=5;journal.Controls.Add(log);journal.Controls.Add(journalTitle);journal.Controls.Add(progress);
+  var journal=new Panel {Dock=DockStyle.Bottom,Height=56,Padding=new Padding(22,0,22,10)};
+  log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",9);var journalTitle=new Button {Text="Показать журнал операций",Dock=DockStyle.Top,Height=30,TextAlign=ContentAlignment.MiddleLeft};log.Visible=false;journalTitle.Click+=(s,e)=>{bool journalOpen=!log.Visible;journal.Height=journalOpen?164:56;log.Visible=journalOpen;journalTitle.Text=journalOpen?"Скрыть журнал операций":"Показать журнал операций";};progress.Dock=DockStyle.Bottom;progress.Height=5;journal.Controls.Add(log);journal.Controls.Add(journalTitle);journal.Controls.Add(progress);
   Controls.Add(content);Controls.Add(journal);Controls.Add(sidebar);
   Action<string> page=name=>{
    panel=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(0)};
@@ -61,7 +61,7 @@ public class MainForm:Form {
   };
   page("Главная");
   Add(new Label {Text="Включайте zapret и выбирайте режим для игр и Discord.",Height=28,ForeColor=UiTheme.Muted});
-  status.Height=45;Add(status);strategy.Height=32;Add(strategy);context.Height=35;Add(context);
+  var summary=new FlowLayoutPanel {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=UiTheme.Surface,Padding=new Padding(14,6,12,6)}; status.Height=40;strategy.Height=28;context.Height=27;foreach(var label in new[]{status,strategy,context}){label.Width=580;label.Margin=new Padding(0);summary.Controls.Add(label);}Add(summary);
   var on=Button("Включить zapret",()=>Service("On"));on.Name="primary";
   Row(on,Button("Выключить",()=>Service("Off")),Button("Перезапустить",()=>Service("Restart")));
   Header("Быстрый доступ");
@@ -69,7 +69,7 @@ public class MainForm:Form {
   Row(Button("Исключения приложений",()=>new ExclusionForm().Show(this)));
   Header("Стратегии подключения");
   Add(new Label {Text="Выберите стратегию вручную или проверьте варианты подключения автоматически.",Height=28,ForeColor=UiTheme.Muted});
-  strategyChoice.DropDownStyle=ComboBoxStyle.DropDownList;strategyChoice.Width=430;strategyChoice.Items.AddRange(Network.Candidates().Select(c=>c.Name).ToArray());Row(Label("Стратегия"),strategyChoice,Button("Применить",ApplyStrategy));changes.Add(strategyChoice);
+  strategyChoice.DropDownStyle=ComboBoxStyle.DropDownList;strategyChoice.Width=330;strategyChoice.Items.AddRange(Network.Candidates().Select(c=>c.Name).ToArray());Row(Label("Стратегия"),strategyChoice,Button("Применить",ApplyStrategy));changes.Add(strategyChoice);
   Row(Button("Начать подбор",Tune),Button("Отменить",()=>{if(cancellation!=null){cancellation.Cancel();Log("Запрошена отмена. Дождитесь отката.");}},false));
   Row(Button("Вернуть предыдущую",()=>Do(tk=>{Network.Recover();LoadSettings();Log("Предыдущая стратегия восстановлена");return Task.FromResult(0);})),Button("Результаты подбора",()=>ShowFile(Core.PathOf("native-autotune-results.json")),false));
   page("Настройки");
