@@ -1,6 +1,6 @@
 # Zaper
 
-Приложение для Windows 10/11 x64. Версия **3.8.4**. Нативный [Linux-порт](linux/README.md): **3.8.1-linux.4**, x86_64/ARM64, нативные Wayland/X11.
+Приложение для Windows 10/11 x64. Версия **3.8.5**. Нативный [Linux-порт](linux/README.md): **3.8.1-linux.4**, x86_64/ARM64, нативные Wayland/X11.
 
 Управление службой winws2, профилями TCP/UDP, исключениями приложений, диагностикой FACEIT и автоподбором стратегии.
 
@@ -66,7 +66,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -SkipInstaller
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -InnoCompiler "C:\Program Files (x86)\Inno Setup 7\ISCC.exe"
 ```
 
-Результат: `dist/Zapret2Manager-Setup-3.8.4-x64.exe`. Сборка не устанавливает приложение и не меняет службы.
+Результат: `dist/Zapret2Manager-Setup-3.8.5-x64.exe`. Сборка не устанавливает приложение и не меняет службы.
 
 ## Проверки
 

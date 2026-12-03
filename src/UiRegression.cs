@@ -12,7 +12,7 @@ public static class UiRegression {
   string directory=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests");Directory.CreateDirectory(directory);var report=new List<string>();int failures=0;
   Action<bool,string> check=(ok,name)=>{report.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};
   var form=new MainForm();form.Shown+=async(s,e)=>{try{
-   check(form.Text=="Zaper 3.8.4","short zaper window title");
+   check(form.Text=="Zaper 3.8.5","short zaper window title");
    check(!All(form).OfType<Button>().Any(b=>b.Text.Contains("Настроить FACEIT")||b.Text=="График задержки"),"no duplicate FACEIT shortcut or separate graph launcher");
    var strategyChoice=All(form).OfType<ComboBox>().FirstOrDefault(c=>c.Items.Contains("Fake TLS Auto (оригинальный)"));var savedStrategy=Network.Find(Core.Load().StrategyId);check(strategyChoice!=null&&strategyChoice.Items.Count==Network.Candidates().Length&&Network.Candidates().Any(c=>c.Id=="split-568-4pda"),"manual strategy selector lists all original zapret strategies");check(strategyChoice!=null&&savedStrategy!=null&&Equals(strategyChoice.SelectedItem,savedStrategy.Name),"saved strategy is selected in manual selector");check(All(form).OfType<Button>().Any(b=>b.Text=="Применить"&&b.Visible),"manual strategy has an apply action");
    check(All(form).OfType<LatencyPanel>().Count()==1,"graph embedded directly in diagnostics");
