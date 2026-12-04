@@ -69,7 +69,7 @@ public static class Core {
  public static string Quote(string s) { if(s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))throw new ArgumentException("Недопустимое значение");return "\""+s+"\""; }
  public static string Build(Settings s,string baseText=null) {
   if(!new[]{"off","tcp","udp","all"}.Contains(s.Game) || !new[]{"none","loaded","any"}.Contains(s.IPSet))throw new ArgumentException("Неизвестный фильтр");
-  if(!new[]{"native","alt12-exp"}.Contains(s.GameUdpPreset??"native"))throw new ArgumentException("Неизвестный игровой UDP-профиль");
+  if(!new[]{"native","alt12-exp","flowseal-alt12","flowseal-exp"}.Contains(s.GameUdpPreset??"native"))throw new ArgumentException("Неизвестный игровой UDP-профиль");
   foreach(string fake in new[]{s.DiscordFake,s.GameFake}) if(Path.GetFileName(fake)!=fake || !File.Exists(PathOf("files\\"+fake)))throw new ArgumentException("Файл фейка отсутствует: "+fake);
   string text=baseText??File.ReadAllText(PathOf("manager-base.txt"));
   text=text.Replace("files\\ACTIVE_DISCORD_UDP.bin","files\\"+s.DiscordFake);
@@ -87,6 +87,14 @@ public static class Core {
    string blob=PathOf("files\\faceit_legacy_udp.bin");if(!File.Exists(blob))throw new FileNotFoundException("Фейк совместимости ALT12 / EXP отсутствует",blob);
    text="--blob=faceit_legacy_udp:@"+Quote(blob)+"\r\n"+text;
    text=Regex.Replace(text,@"(?m)(--filter-udp=1024-65535[^\r\n]*)(\r?\n)--lua-desync=fake:blob=quic_google:repeats=5:payload=all\r?\n--lua-desync=fake:blob=game_udp:repeats=5:payload=all",m=>m.Groups[1].Value.Replace("--out-range=-n4","--out-range=<n4").Replace("--payload=all","--filter-l7=unknown --payload=unknown")+m.Groups[2].Value+"--lua-desync=fake:blob=faceit_legacy_udp:repeats=10:payload=unknown");
+  }
+  if((s.GameUdpPreset=="flowseal-alt12"||s.GameUdpPreset=="flowseal-exp")&&(s.Game=="udp"||s.Game=="all")&&s.IPSet!="none"){
+   text="--blob=faceit_legacy_udp:@"+Quote(PathOf("files\\faceit_legacy_udp.bin"))+"\r\n"+text;
+   bool exp=s.GameUdpPreset=="flowseal-exp";
+   if(exp)text="--blob=faceit_quic_4pda:@"+Quote(PathOf("files\\quic_initial_4pda.to.bin"))+"\r\n"+text;
+   string attack=exp?"--lua-desync=fake:blob=faceit_quic_4pda:repeats=5:payload=all\r\n--lua-desync=fake:blob=faceit_legacy_udp:repeats=5:payload=all":"--lua-desync=fake:blob=faceit_legacy_udp:repeats=10:payload=all";
+   string gameInclude=PathOf("files\\faceit-game-include.txt");
+   text=Regex.Replace(text,@"(?m)(--filter-udp=1024-65535[^\r\n]*)(\r?\n)--lua-desync=fake:blob=quic_google:repeats=5:payload=all\r?\n--lua-desync=fake:blob=game_udp:repeats=5:payload=all",m=>m.Groups[1].Value+(s.IPSet=="loaded"&&File.Exists(gameInclude)?" --ipset="+Quote(gameInclude):"")+m.Groups[2].Value+attack);
   }
   string face=PathOf("files\\faceit-game-exclude.txt");if(s.FaceitServerExclusions&&File.Exists(face)&&File.ReadAllLines(face).Any(l=>Regex.IsMatch(l,@"^\d+\.")))text=Regex.Replace(text,@"(?m)(--filter-udp=[^\r\n]*)",m=>m.Value+" --ipset-exclude="+Quote(face));
   return EnsureBlobs(text);

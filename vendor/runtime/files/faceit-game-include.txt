@@ -1,0 +1,5 @@
+# Warmup servers supplied for connection testing. Game UDP profiles only.
+185.242.115.38
+51.75.54.238
+193.181.23.251
+147.135.221.221
