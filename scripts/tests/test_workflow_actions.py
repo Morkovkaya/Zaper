@@ -6,11 +6,17 @@ import unittest
 class WorkflowActionTests(unittest.TestCase):
     def test_artifact_and_checkout_actions_use_current_node_runtimes(self):
         workflow=(Path(__file__).resolve().parents[2]/'.github'/'workflows'/'build.yml').read_text()
-        expected={'checkout':'v7','upload-artifact':'v7','download-artifact':'v8'}
-        for action,version in expected.items():
-            refs=re.findall(rf'uses:\s+actions/{re.escape(action)}@(v\d+)',workflow)
-            self.assertTrue(refs, f'{action} must be present in the build workflow')
-            self.assertEqual(set(refs),{version}, f'{action} must use {version}, avoiding the deprecated Node 20 runtime')
+        minimum_major={'checkout':7,'upload-artifact':7,'download-artifact':8}
+        for action,major in minimum_major.items():
+            refs=re.findall(rf'uses:\s+actions/{re.escape(action)}@([0-9a-f]{{40}})\s+#\s+v(\d+)\.\d+\.\d+',workflow)
+            self.assertTrue(refs, f'{action} must be pinned to an immutable commit SHA')
+            self.assertTrue(all(int(tag)>=major for _,tag in refs), f'{action} must not use a Node 20-era release')
+
+    def test_dependabot_updates_github_actions_monthly(self):
+        config=(Path(__file__).resolve().parents[2]/'.github'/'dependabot.yml').read_text()
+        self.assertIn('package-ecosystem: github-actions',config)
+        self.assertIn('directory: /',config)
+        self.assertIn('interval: monthly',config)
 
 
 if __name__=='__main__': unittest.main()
