@@ -31,7 +31,7 @@ public static class UiRegression {
    check(!All(form).OfType<Button>().Any(b=>b.Text.Contains("Обновить Hosts"))&&All(form).OfType<Button>().Any(b=>b.Text=="Hosts"),"Hosts editor entry replaces misleading update button");
    check(All(form).OfType<Button>().Any(b=>b.Text=="Снять лимит"),"proxy upload limit has one clear disable action");
    form.SelectPage(2);check(!All(form).OfType<Button>().Any(b=>b.Text=="Снять лимит"&&shownOnPage(b)),"proxy upload controls stay in maintenance");
-   form.SelectPage(3);check(All(form).OfType<Button>().Any(b=>b.Text=="Снять лимит"&&shownOnPage(b)),"proxy upload controls are reachable in maintenance");
+   form.SelectPage(3);var limitButton=All(form).OfType<Button>().FirstOrDefault(b=>b.Text=="Снять лимит");check(limitButton!=null&&shownOnPage(limitButton)==(Core.Proxy()!=""),"proxy upload controls are reachable in maintenance only while a proxy is active");
    using(var preferences=new PreferencesForm(()=>{})){check(preferences.Text=="Настройки запуска и трея","launch and tray window has requested title");check(!All(preferences).OfType<Label>().Any(l=>l.Text.Contains("Крестик")),"tray settings omit redundant close hint");check(All(preferences).OfType<CheckBox>().Count()==4,"panel, service, hidden startup and error options have descriptions");}
    using(var excluded=new ExclusionForm()){check(excluded.Text=="Zaper — исключения приложений","exclusions title uses capital Zaper without 2");}
    using(var about=new AboutForm()){check(about.Text=="О Zaper"&&All(about).OfType<Label>().Any(l=>l.Text=="Zaper"),"About window uses capital Zaper");}
