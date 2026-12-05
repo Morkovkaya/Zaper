@@ -45,6 +45,12 @@ class ChannelReleaseTests(unittest.TestCase):
             edits=[call for call in calls if call[:2]==('release','edit')]
             self.assertEqual(len(creates),2)
             self.assertTrue(all('--prerelease' in call and '--draft' in call for call in creates))
+            self.assertTrue(all('--generate-notes' in call for call in creates))
+            notes=creates[0][creates[0].index('--notes')+1]
+            self.assertRegex(notes,r'Дата сборки \(UTC\): \d{4}-\d{2}-\d{2}T')
+            self.assertIn('Известные проблемы:',notes)
+            self.assertIn('Установщик: '+names[0],notes)
+            self.assertIn('Контрольная сумма: SHA256-3.8.30-beta.124.txt',notes)
             self.assertEqual([call[-1] for call in edits],['--latest=false','--latest=false'])
             for name in names: self.assertTrue((root/('SHA256-'+name.split('Setup-')[-1].split('-x64')[0]+'.txt') if 'Setup-' in name else root/('SHA256-'+name.split('Zaper-')[1].split('-universal')[0]+'.txt')).exists())
 

@@ -3,7 +3,7 @@
 import argparse
 import hashlib
 import json
-import os
+from datetime import datetime, timezone
 from pathlib import Path
 import re
 import subprocess
@@ -88,13 +88,14 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
             continue
         if existing and existing.get('target_commitish') != commit: raise ValueError('Existing draft targets another commit: ' + tag)
         title = f'Zaper {platform} {channel.title()} {tag[1:]}'
-        notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nКоммит: {commit}\n'
-                 f'Дата сборки: {os.environ.get("GITHUB_RUN_STARTED_AT", "см. дату публикации GitHub")}\n'
-                 'Исходный код и изменения соответствуют указанному коммиту.\n'
-                 'Известные проблемы: предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.\n'
-                 'Установщик и SHA256 относятся только к этому каналу и платформе.')
+        build_date = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+        notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата сборки (UTC): {build_date}\nКоммит: {commit}\n'
+                 f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n'
+                 'Изменения: ниже приведён список коммитов, сформированный GitHub для этого выпуска.\n'
+                 'Известные проблемы: предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')
         if not existing:
-            run('release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--prerelease', '--title', title, '--notes', notes)
+            run('release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--prerelease',
+                '--generate-notes', '--title', title, '--notes', notes)
         run('release', 'upload', tag, str(artifact), str(checksum), '--repo', repo, '--clobber')
         assets = json.loads(run('release', 'view', tag, '--repo', repo, '--json', 'assets'))['assets']
         expected = 'sha256:' + hashlib.sha256(artifact.read_bytes()).hexdigest()
