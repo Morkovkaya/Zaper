@@ -34,14 +34,14 @@ static class Program {
   if(args.Length>0&&args[0]=="--self-test"){return Tests.Run(args.Skip(1).ToArray()).GetAwaiter().GetResult();}
   if(args.Contains("--ui-test")){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);return UiRegression.Run().GetAwaiter().GetResult();}
   bool preview=args.Contains("--preview");if(!preview&&!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)){Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location){UseShellExecute=true,Verb="runas",Arguments=string.Join(" ",args.Select(Core.Quote))});return 0;}
-  using(var mutex=new Mutex(false,@"Local\Zapret2NativeManager")){bool own=false;try{try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}if(!own){IntPtr window=FindWindow(null,"Zaper 3.8.7");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return 0;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new MainForm(preview,args.Contains("--tray")));}finally{if(own)mutex.ReleaseMutex();}}return 0;
+  using(var mutex=new Mutex(false,@"Local\Zapret2NativeManager")){bool own=false;try{try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}if(!own){IntPtr window=FindWindow(null,"Zaper 3.8.8");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return 0;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new MainForm(preview,args.Contains("--tray")));}finally{if(own)mutex.ReleaseMutex();}}return 0;
  }catch(Exception e){if(args.Any(a=>a=="--test-convenience"||a=="--test-save-exclusions"||a=="--check-runtime"||a=="--test-canonical-helper"||a=="--repair-check"||a=="--prepare-target"||a=="--engine-service"||a=="--exclusion-service"||a=="--prepare-package"||a=="--exclusion-worker"||a=="--configure-package"||a=="--uninstall-package"||a=="--test-package-service")){File.WriteAllText(Core.PathOf("package-error.txt"),e.ToString());return 1;}if(args.Contains("--self-test")){File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fatal-test.txt"),e.ToString());}else MessageBox.Show(e.Message,"Zaper — ошибка",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}}
 }
 public class MainForm:Form {
- FlowLayoutPanel panel=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(18)};Control uploadTitle,uploadRow;
+ FlowLayoutPanel panel=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(18)};Control uploadRow;
  readonly Label status=new Label(),context=new Label(),strategy=new Label();readonly TextBox log=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=145};readonly ProgressBar progress=new ProgressBar {Height=20};readonly ComboBox game=new ComboBox(),ips=new ComboBox(),discord=new ComboBox(),gameFake=new ComboBox();readonly ComboBox strategyChoice=new ComboBox();readonly CheckBox check=new CheckBox {Text="Проверять обновления при открытии"};readonly NumericUpDown rate=new NumericUpDown {Minimum=1,Maximum=100,Value=17,Width=65};readonly List<Control> changes=new List<Control>();readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer {Interval=1500};CancellationTokenSource cancellation;bool busy;bool preview;readonly bool startHidden;bool firstVisibility;public readonly LatencyPanel NetworkGraph=new LatencyPanel();
  public MainForm(bool previewMode=false,bool forceTray=false){
-  preview=previewMode;startHidden=forceTray||(!preview&&(!Program.UiTesting||Program.TestStartupPreferences)&&Convenience.Preferences().StartInTray);Text="Zaper 3.8.7";Size=new Size(1100,820);MinimumSize=new Size(960,700);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;BackColor=UiTheme.Background;ForeColor=UiTheme.Text;Font=new Font("Segoe UI",10);
+  preview=previewMode;startHidden=forceTray||(!preview&&(!Program.UiTesting||Program.TestStartupPreferences)&&Convenience.Preferences().StartInTray);Text="Zaper 3.8.8";Size=new Size(1100,820);MinimumSize=new Size(960,700);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;BackColor=UiTheme.Background;ForeColor=UiTheme.Text;Font=new Font("Segoe UI",10);
   var sidebar=new FlowLayoutPanel {Dock=DockStyle.Left,Width=205,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(18,26,18,18),BackColor=UiTheme.Surface};
   sidebar.Controls.Add(new Label {Text="Zaper",Name="brand",Width=165,Height=48});
   sidebar.Controls.Add(new Label {Text="Управление подключением",Width=165,Height=52,ForeColor=UiTheme.Muted});
@@ -61,15 +61,13 @@ public class MainForm:Form {
   Add(new Label {Text="Включайте zapret и выбирайте режим для игр и Discord.",Height=28,ForeColor=UiTheme.Muted});
   var summary=new FlowLayoutPanel {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=UiTheme.Surface,Padding=new Padding(14,6,12,6)}; status.Height=40;strategy.Height=28;context.Height=27;foreach(var label in new[]{status,strategy,context}){label.Width=580;label.Margin=new Padding(0);summary.Controls.Add(label);}Add(summary);
   var on=Button("Включить zapret",()=>Service("On"));on.Name="primary";
-  Row(on,Button("Выключить",()=>Service("Off")),Button("Перезапустить",()=>Service("Restart")));
+  Row(on,Button("Выключить",()=>Service("Off")));
   Header("Быстрый доступ");
-  Row(Button("Профили подключения",()=>new ProfileForm().Show(this)),Button("История и откат",()=>new HistoryForm(path=>Do(async tk=>{await Convenience.RestoreHistory(path,tk);Log("Копия из истории восстановлена");})).Show(this)));
+  Row(Button("Профили подключения",()=>new ProfileForm().Show(this)));
   Row(Button("Исключения приложений",()=>new ExclusionForm().Show(this)));
   Header("Стратегии подключения");
-  Add(new Label {Text="Выберите стратегию вручную или проверьте варианты подключения автоматически.",Height=28,ForeColor=UiTheme.Muted});
-  strategyChoice.DropDownStyle=ComboBoxStyle.DropDownList;strategyChoice.Width=330;strategyChoice.Items.AddRange(Network.Candidates().Select(c=>c.Name).ToArray());Row(Label("Стратегия"),strategyChoice,Button("Применить",ApplyStrategy));changes.Add(strategyChoice);
-  Row(Button("Начать подбор",Tune),Button("Отменить",()=>{if(cancellation!=null){cancellation.Cancel();Log("Запрошена отмена. Дождитесь отката.");}},false));
-  Row(Button("Вернуть предыдущую",()=>Do(tk=>{Network.Recover();LoadSettings();Log("Предыдущая стратегия восстановлена");return Task.FromResult(0);})),Button("Результаты подбора",()=>ShowFile(Core.PathOf("native-autotune-results.json")),false));
+  Add(new Label {Text="Автоматически проверит доступность подключений и сохранит лучший результат.",Height=38,ForeColor=UiTheme.Muted});
+  Row(Button("Подобрать стратегию",Tune));
   page("Настройки");
   Add(new Label {Text="Изменения вступят в силу после нажатия «Сохранить настройки».",Height=38,ForeColor=UiTheme.Muted});
   check.Width=350;Fill(game,new[]{"off","udp","tcp","all"});game.Name="game";Fill(ips,new[]{"none","loaded","any"});ips.Name="ips";
@@ -82,12 +80,20 @@ public class MainForm:Form {
   changes.AddRange(new Control[]{game,ips,check,discord,gameFake});
   page("Диагностика");
   Add(new Label {Text="Проверьте сеть, доступность сервисов и задержку соединения.",Height=38,ForeColor=UiTheme.Muted});
-  Row(Button("Проверить конфигурацию",Diagnostics),Button("Проверить сеть",NetworkTests));
+  Header("Сеть");
+  Row(Button("Проверить сеть",NetworkTests));
+  Row(Button("Проверить конфигурацию",Diagnostics));
+  Header("Автоподбор стратегии");
+  Add(new Label {Text="Подбор запускается на главной странице. Здесь доступны отмена и результаты.",Height=38,ForeColor=UiTheme.Muted});
+  Row(Button("Отменить подбор",()=>{if(cancellation!=null){cancellation.Cancel();Log("Запрошена отмена. Дождитесь отката.");}},false),Button("Экспорт диагностики",ExportDiagnostics,false));
+  Row(Button("История и откат",()=>new HistoryForm(path=>Do(async tk=>{await Convenience.RestoreHistory(path,tk);Log("Копия из истории восстановлена");})).Show(this),false));
+  Header("Ручной выбор стратегии");
+  Add(new Label {Text="Выберите стратегию и примените её к текущему профилю.",Height=32,ForeColor=UiTheme.Muted});
+  strategyChoice.DropDownStyle=ComboBoxStyle.DropDownList;strategyChoice.Width=330;strategyChoice.Items.AddRange(Network.Candidates().Select(c=>c.Name).ToArray());Row(Label("Стратегия"),strategyChoice,Button("Применить",ApplyStrategy));changes.Add(strategyChoice);
+  Row(Button("Вернуть предыдущую",()=>Do(tk=>{Network.Recover();LoadSettings();Log("Предыдущая стратегия восстановлена");return Task.FromResult(0);})),Button("Результаты подбора",()=>ShowFile(Core.PathOf("native-autotune-results.json")),false));
+  Header("Задержка сети");
+  Add(new Label {Text="ICMP измеряет отклик узла, но не подтверждает доступ к сервису или игровой сессии.",Height=42,ForeColor=UiTheme.Muted});
   NetworkGraph.Height=330;Add(NetworkGraph);
-  Row(Button("Проверить и исправить",()=>Do(async tk=>Log(await Convenience.Repair(tk)))),Button("Экспорт диагностики",ExportDiagnostics,false));
-  Header("Защита от задержек");
-  uploadTitle=panel.Controls[panel.Controls.Count-1];
-  Row(Label("Исходящая скорость"),rate,Label("Мбит/с"),Button("Включить лимит",Protect),Button("Выключить лимит",()=>Do(tk=>{Relay.Off();Log("Исходный proxy восстановлен");return Task.FromResult(0);})));uploadRow=panel.Controls[panel.Controls.Count-1];
   page("Обслуживание");
   Header("Обновления");
   Row(Button("Обновить список IP",()=>Do(async tk=>Log(await Core.UpdateIPs(tk)))),Button("Hosts",()=>new HostsForm().Show(this),false));
@@ -95,6 +101,10 @@ public class MainForm:Form {
   Row(Button("О приложении",()=>new AboutForm().Show(this),false));
   Header("Служба Windows");
   Add(new Label {Text="Установка и удаление службы. Файлы и настройки сохраняются.",Height=38,ForeColor=UiTheme.Muted});
+  Row(Button("Проверить и исправить",()=>Do(async tk=>Log(await Convenience.Repair(tk)))));
+  Header("Защита исходящей скорости через прокси");
+  Add(new Label {Text="Лимит полезен только при активном системном прокси. Скорость задаётся отдельно.",Height=42,ForeColor=UiTheme.Muted});
+  Row(Label("Скорость"),rate,Label("Мбит/с"),Button("Включить лимит",Protect),Button("Снять лимит",()=>Do(tk=>{Relay.Off();Log("Исходный proxy восстановлен");return Task.FromResult(0);})));uploadRow=panel.Controls[panel.Controls.Count-1];
   Row(Button("Установить службу",()=>Do(async tk=>{await Core.Install(tk);Log("Служба установлена");})),Button("Удалить службу",()=>Do(async tk=>{await Core.Remove(tk);Log("Служба удалена; файлы сохранены");})));
   UiTheme.Apply(this);log.Font=new Font("Consolas",9);
   foreach(var p in pages)foreach(Control c in p.Controls)if(c.Name=="heading")c.Font=new Font("Segoe UI",17,FontStyle.Bold);
@@ -132,7 +142,7 @@ public class MainForm:Form {
  public bool TestTray(){bool result=tray.Test();RefreshState();return result;}
  public void ReloadSettings(){LoadSettings();RefreshState();}
  void LoadSettings(){var s=Core.Load();game.SelectedItem=s.Game;ips.SelectedItem=s.IPSet;discord.SelectedItem=s.DiscordFake;gameFake.SelectedItem=s.GameFake;check.Checked=s.AutoCheck;var selected=Network.Find(s.StrategyId);string name=selected==null?s.StrategyName:selected.Name;if(!strategyChoice.Items.Contains(name))strategyChoice.Items.Add(name);strategyChoice.SelectedItem=name;}
- void RefreshState(){try{string state=Core.State();if(tray!=null)tray.Refresh(state,busy||Core.OperationGate.CurrentCount==0);status.Text=state=="Running"?"●  Zapret включён":state=="Stopped"?"●  Zapret выключен":state=="NotInstalled"?"Служба не установлена":"Состояние: "+state;status.ForeColor=state=="Running"?Color.FromArgb(52,211,153):UiTheme.Muted;strategy.Text="Стратегия: "+Core.Load().StrategyName;string c=Core.Context();context.Text=c;context.Visible=c!="";uploadTitle.Visible=uploadRow.Visible=Core.Proxy()!="";}catch(Exception e){status.Text=e.Message;}}
+ void RefreshState(){try{string state=Core.State();if(tray!=null)tray.Refresh(state,busy||Core.OperationGate.CurrentCount==0);status.Text=state=="Running"?"●  Zapret включён":state=="Stopped"?"●  Zapret выключен":state=="NotInstalled"?"Служба не установлена":"Состояние: "+state;status.ForeColor=state=="Running"?Color.FromArgb(52,211,153):UiTheme.Muted;strategy.Text="Стратегия: "+Core.Load().StrategyName;string c=Core.Context();context.Text=c;context.Visible=c!="";uploadRow.Visible=Core.Proxy()!="";}catch(Exception e){status.Text=e.Message;}}
  async Task Do(Func<CancellationToken,Task> operation){if(busy||!Core.OperationGate.Wait(0)){Log("Дождитесь завершения текущей операции в приложении");return;}busy=true;cancellation=new CancellationTokenSource();RefreshState();foreach(var c in changes)c.Enabled=false;try{await Task.Run(()=>operation(cancellation.Token));}catch(OperationCanceledException){Log("Операция отменена; изменения автоподбора отменены");}catch(Exception e){Log("Ошибка: "+e.Message);if(Convenience.Preferences().NotifyErrors)tray.NotifyError(e.Message);}finally{cancellation.Dispose();cancellation=null;busy=false;Core.OperationGate.Release();foreach(var c in changes)c.Enabled=true;LoadSettings();RefreshState();}}
  public void ApplyPreset(bool gaming){Do(async tk=>{await Core.Apply(Convenience.Preset(gaming),tk);Log("Применён профиль: "+(gaming?"Игры + Discord":"Обычный"));});}
  public void ApplySavedProfile(SavedProfile profile){Do(async tk=>Log(await Convenience.ImportProfile(profile,tk)));}

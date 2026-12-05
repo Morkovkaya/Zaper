@@ -18,9 +18,11 @@ public class Measurement {public List<Sample> Samples=new List<Sample>();public 
 public class Candidate {public string Id,Name,Error;public string[] Lua;public Measurement Measurement;}
 public static class Network {
  static string Curl {get{return Path.Combine(Environment.SystemDirectory,"curl.exe");}}
+ internal static string HttpArguments(string proxy,string body,string url){return CurlCommand.Route(proxy)+" --http1.1 --tlsv1.2 -sS -L --connect-timeout 3 --max-time 6 -H \"Cache-Control: no-cache\" -o "+Core.Quote(body)+" -w \"%{http_code} %{time_total}\" "+Core.Quote(url);}
+ internal static string QuicArguments(){return CurlCommand.Route(null)+" --http3-only --connect-timeout 3 --max-time 8 -sS -o NUL -w \"%{http_code} %{http_version}\" --cacert "+Core.Quote(Core.PathOf("http3\\ca-bundle.crt"))+" https://www.youtube.com/";}
  public static async Task<Sample> Http(string name,string url,string kind,bool core,CancellationToken token,string proxy=null) {
   string body=Core.PathOf("native-probe-"+Guid.NewGuid().ToString("N")+".body");var s=new Sample {Target=name,Core=core,Seconds=6};
-  try {string args=(proxy==null?"--noproxy \"*\"":"--noproxy \"\" --proxy "+Core.Quote("http://"+proxy))+" --http1.1 --tlsv1.2 -sS -L --connect-timeout 3 --max-time 6 -H \"Cache-Control: no-cache\" -o "+Core.Quote(body)+" -w \"%{http_code} %{time_total}\" "+Core.Quote(url);var r=await Core.Run(Curl,args,token,9000);var p=r.Output.Trim().Split(' ');int code;double seconds;if(p.Length>=2&&int.TryParse(p[0],out code)&&double.TryParse(p[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out seconds)){s.Http=code;s.Seconds=seconds;}
+  try {string args=HttpArguments(proxy,body,url);var r=await Core.Run(Curl,args,token,9000);var p=r.Output.Trim().Split(' ');int code;double seconds;if(p.Length>=2&&int.TryParse(p[0],out code)&&double.TryParse(p[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out seconds)){s.Http=code;s.Seconds=seconds;}
    s.Success=r.Exit==0&&(kind=="empty"?s.Http==204:kind=="cdn"?new[]{200,403,404}.Contains(s.Http):kind=="any"?s.Http>0:s.Http==200);s.Error=r.Error.Trim();
    if(s.Success&&kind=="youtube")s.Success=Regex.IsMatch(File.ReadAllText(body),"ytInitial|INNERTUBE|youtube");
    if(s.Success&&kind=="jpeg"){var b=File.ReadAllBytes(body);s.Success=b.Length>1000&&b[0]==255&&b[1]==216;}
@@ -30,7 +32,7 @@ public static class Network {
 
  public static async Task<Sample> Quic(CancellationToken token) {
   var w=Stopwatch.StartNew();var s=new Sample {Target="YouTube QUIC HTTP/3 direct",Core=false};
-  try {var r=await Core.Run(Core.PathOf("http3\\usr\\local\\bin\\curl.exe"),"--noproxy www.youtube.com --http3-only --connect-timeout 3 --max-time 8 -sS -o /dev/null -w \"%{http_code} %{http_version}\" --cacert "+Core.Quote(Core.PathOf("http3\\ca-bundle.crt"))+" https://www.youtube.com/",token,11000,Core.PathOf("http3\\bin"));s.Success=r.Exit==0&&r.Output.Trim()=="200 3";s.Error=r.Error;}catch(OperationCanceledException){throw;}catch(Exception e){s.Error=e.Message;}s.Seconds=w.Elapsed.TotalSeconds;return s;
+  try {var r=await Core.Run(Core.PathOf("http3\\usr\\local\\bin\\curl.exe"),QuicArguments(),token,11000,Core.PathOf("http3\\bin"));s.Success=r.Exit==0&&r.Output.Trim()=="200 3";s.Error=r.Error;}catch(OperationCanceledException){throw;}catch(Exception e){s.Error=e.Message;}s.Seconds=w.Elapsed.TotalSeconds;return s;
  }
  public static async Task<IPAddress> Resolve(string host) {var task=Dns.GetHostAddressesAsync(host);if(await Task.WhenAny(task,Task.Delay(2500))!=task)throw new TimeoutException("DNS timeout");var ip=(await task).FirstOrDefault(a=>a.AddressFamily==AddressFamily.InterNetwork);if(ip==null)throw new Exception("Нет IPv4");return ip;}
  public static async Task<Sample> Stun(string host,int port,CancellationToken token) {
