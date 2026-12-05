@@ -15,7 +15,7 @@ using Microsoft.Win32;
 
 namespace ZapretManager {
 public class Settings {
- public string Game="off", IPSet="none", DiscordFake="ACTIVE_DISCORD_UDP.bin", GameFake="ACTIVE_GAME_UDP.bin", StrategyId="current", StrategyName="Текущая рабочая", YouTubeWsMode="ws-disorder";
+ public string Game="off", IPSet="none", DiscordFake="ACTIVE_DISCORD_UDP.bin", DiscordVoiceMode="standard", GameFake="ACTIVE_GAME_UDP.bin", StrategyId="current", StrategyName="Текущая рабочая", YouTubeWsMode="ws-disorder";
  public bool AutoCheck=false, AutoStart=true, YouTubeWs=false;
 }
 public class CommandResult { public int Exit; public string Output, Error; }
@@ -67,10 +67,18 @@ public static class Core {
  public static string Quote(string s) { if(s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))throw new ArgumentException("Недопустимое значение");return "\""+s+"\""; }
  public static string Build(Settings s,string baseText=null) {
   if(!new[]{"off","tcp","udp","all"}.Contains(s.Game) || !new[]{"none","loaded","any"}.Contains(s.IPSet))throw new ArgumentException("Неизвестный фильтр");
+  if(!new[]{"standard","flowseal-exp"}.Contains(s.DiscordVoiceMode))throw new ArgumentException("Неизвестный режим голоса Discord");
   if(Path.GetFileName(s.DiscordFake)!=s.DiscordFake || !File.Exists(PathOf("files\\"+s.DiscordFake)))s.DiscordFake="ACTIVE_DISCORD_UDP.bin";
   if(Path.GetFileName(s.GameFake)!=s.GameFake || !File.Exists(PathOf("files\\"+s.GameFake)))s.GameFake="ACTIVE_GAME_UDP.bin";
   foreach(string fake in new[]{s.DiscordFake,s.GameFake}) if(!File.Exists(PathOf("files\\"+fake)))throw new ArgumentException("Файл фейка отсутствует: "+fake);
   string text=baseText??File.ReadAllText(PathOf("manager-base.txt"));
+  if(s.DiscordVoiceMode=="flowseal-exp"){
+   string pattern=@"(?m)^--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\s*\r?\n--out-range=-n4 --payload=all\r?\n--lua-desync=fake:blob=quic_google:repeats=4\r?\n--lua-desync=fake:blob=discord_udp:repeats=4\r?\n--new\r?\n--filter-l7=stun,discord\s*\r?\n\s*--payload=stun,discord_ip_discovery\s*\r?\n\s*--lua-desync=fake:blob=0x0+:repeats=2";
+   string replacement="--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\r\n--out-range=a --payload=discord_ip_discovery,stun\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300\r\n--payload=unknown\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300";
+   int replaced=0;text=Regex.Replace(text,pattern,m=>{replaced++;return replacement;});if(replaced!=1)throw new InvalidOperationException("Не удалось безопасно заменить стандартный профиль Discord Voice");
+   foreach(string blob in new[]{"quic_initial_www_google_com_2.bin","quic_initial_www_google_com_3.bin"})if(!File.Exists(PathOf("files\\"+blob)))throw new FileNotFoundException("Отсутствует blob для режима Discord Voice EXP: "+blob,PathOf("files\\"+blob));
+   text="--blob=quic_google2:"+Quote(PathOf("files\\quic_initial_www_google_com_2.bin"))+"\r\n--blob=quic_google3:"+Quote(PathOf("files\\quic_initial_www_google_com_3.bin"))+"\r\n"+text;
+  }
   text=text.Replace("files\\ACTIVE_DISCORD_UDP.bin","files\\"+s.DiscordFake);
   foreach(string blob in new[]{"quic_google","discord_udp"})text=text.Replace("--lua-desync=fake:blob="+blob+":repeats=4","--lua-desync=fake:blob="+blob+":repeats=4:payload=all");
   string ex="--hostlist-exclude="+Quote(PathOf("lists\\list-exclude.txt"))+" --hostlist-exclude="+Quote(PathOf("lists\\list-exclude-user.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude-user.txt"));

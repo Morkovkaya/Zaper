@@ -4,7 +4,7 @@ AppId={code:InstallerAppId}
 AppName=Zaper
 ; Keep installer recognition compatible with the 3.7/3.8 update dialogs.
 VersionInfoProductName=Zapret 2 Manager
-AppVersion=3.8.27
+AppVersion=3.8.28
 AppPublisher=Zapret 2 Manager Community
 DefaultDirName={commonappdata}\zapret2
 DisableDirPage=yes
@@ -21,7 +21,7 @@ ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=Zapret2Manager-Setup-3.8.27-x64
+OutputBaseFilename=Zapret2Manager-Setup-3.8.28-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -47,6 +47,8 @@ Source: "{#Payload}\cygwin1.dll"; DestDir: "{app}"; Flags: ignoreversion uninsne
 Source: "{#Payload}\WinDivert.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('WinDivert.dll', '16ABD6A029E65557C6A309BEA7B13BF81FFF4E193567582E1CDDBF6719F323E0')
 Source: "{#Payload}\WinDivert64.sys"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('WinDivert64.sys', '8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2')
 Source: "{#Payload}\runtime-sha256.json"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
+Source: "{#Payload}\files\quic_initial_www_google_com_2.bin"; DestDir: "{app}\files"; Flags: ignoreversion uninsneveruninstall
+Source: "{#Payload}\files\quic_initial_www_google_com_3.bin"; DestDir: "{app}\files"; Flags: ignoreversion uninsneveruninstall
 Source: "{#Payload}\lua\*"; DestDir: "{app}\lua"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\http3\*"; DestDir: "{app}\http3"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\windivert.filter\*"; DestDir: "{app}\windivert.filter"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall

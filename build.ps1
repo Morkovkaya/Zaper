@@ -18,7 +18,7 @@ if($LASTEXITCODE){throw 'C# compilation failed'}
 Copy-Item "$app\Zapret2Manager.exe" "$app\Zapret2Service.exe" -Force
 Copy-Item "$root\src\*.cs" $app -Force
 $manifest=[ordered]@{}
-$paths=@('winws2.exe','cygwin1.dll','WinDivert.dll','WinDivert64.sys','app\Zapret2Service.exe')+@(Get-ChildItem "$payload\lua" -File -Recurse | ForEach-Object {$_.FullName.Substring($payload.Length+1)})
+$paths=@('winws2.exe','cygwin1.dll','WinDivert.dll','WinDivert64.sys','app\Zapret2Service.exe','files\quic_initial_www_google_com_2.bin','files\quic_initial_www_google_com_3.bin')+@(Get-ChildItem "$payload\lua" -File -Recurse | ForEach-Object {$_.FullName.Substring($payload.Length+1)})
 foreach($path in $paths){$manifest[$path]=(Get-FileHash -LiteralPath "$payload\$path" -Algorithm SHA256).Hash}
 $manifest | ConvertTo-Json | Set-Content "$payload\runtime-sha256.json" -Encoding UTF8
 Add-Type -AssemblyName System.IO.Compression.FileSystem
