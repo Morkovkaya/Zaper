@@ -176,17 +176,15 @@ class App:
         self.game = Choice(('off', 'tcp', 'udp', 'all'))
         self.ipset = Choice(('none', 'loaded', 'any'))
         self.strategy = Choice(STRATEGIES)
-        self.udp = Choice(('native', 'alt12-exp'))
         self.discord_fake = Choice(('ACTIVE_DISCORD_UDP.bin',))
         self.game_fake = Choice(('ACTIVE_GAME_UDP.bin',))
         for index, (title, field) in enumerate((('Обработка игр', self.game), ('Область IPSet', self.ipset),
-                ('Стратегия TLS/UDP', self.strategy), ('Игровой UDP-профиль', self.udp),
+                ('Стратегия TLS/UDP', self.strategy),
                 ('UDP-пакет Discord', self.discord_fake), ('UDP-пакет игр', self.game_fake))):
             grid.attach(label(title), 0, index, 1, 1); field.set_hexpand(True); grid.attach(field, 1, index, 1, 1)
         page.pack_start(grid, False, False, 0)
         self.auto_check = Flag('Проверять сеть после сохранения')
-        self.faceit_exclusions = Flag('Исключать выбранные серверы FACEIT из UDP', True)
-        self.row(page, self.auto_check, self.faceit_exclusions)
+        self.row(page, self.auto_check)
         page.pack_start(label('Игровой режим работает при IPSet loaded/any. Применение сохраняет прежнее состояние службы; ошибка возвращает настройки.'), False, False, 0)
         self.row(page, self.button('Сохранить и проверить', self.save), self.button('Исключения доменов / IP / UID', self.exclusions))
         self.row(page, self.button('Настройки запуска и трея', self.launch_dialog))
@@ -220,7 +218,7 @@ class App:
         page = self.page('Диагностика'); self.diagnostics_page = page
         for title, command in (('Проверить конфигурацию', 'check'), ('Сеть: HTTPS / HTTP3 / STUN', 'measure'), ('Проверить зависимости', 'diagnose')):
             self.row(page, self.button(title, lambda cmd=command: self.run([cmd])))
-        self.row(page, self.button('Соединения FACEIT / сервер CS2', self.faceit_dialog), self.button('Экспорт ZIP диагностики', self.export_diagnostics))
+        self.row(page, self.button('Экспорт ZIP диагностики', self.export_diagnostics))
         self.target = Entry('1.1.1.1'); self.target.set_width_chars(20)
         self.row(page, self.target, self.button('Измерить задержку / нагрузку', lambda: self.run(['monitor', '--target', self.target.get()], after=self.draw_sample)))
         self.chart_label = label('Нет измерений'); page.pack_start(self.chart_label, False, False, 0)
@@ -315,7 +313,7 @@ class App:
 
     def loaded(self, output):
         self.settings_data = json.loads(output)
-        for key, field in (('game', self.game), ('ipset', self.ipset), ('strategy', self.strategy), ('game_udp_preset', self.udp), ('discord_fake', self.discord_fake), ('game_fake', self.game_fake), ('auto_check', self.auto_check), ('faceit_server_exclusions', self.faceit_exclusions)):
+        for key, field in (('game', self.game), ('ipset', self.ipset), ('strategy', self.strategy), ('discord_fake', self.discord_fake), ('game_fake', self.game_fake), ('auto_check', self.auto_check)):
             field.set(self.settings_data[key])
         self.run(['fake-list'], after=self.loaded_fakes, quiet=True)
 
@@ -329,7 +327,7 @@ class App:
         self.run(['status'], after=update, quiet=True, background=True)
 
     def save(self):
-        self.run(['configure', '--apply', '--game', self.game.get(), '--ipset', self.ipset.get(), '--strategy', self.strategy.get(), '--game-udp-preset', self.udp.get(), '--discord-fake', self.discord_fake.get(), '--game-fake', self.game_fake.get(), '--auto-check', 'yes' if self.auto_check.get() else 'no', '--faceit-server-exclusions', 'yes' if self.faceit_exclusions.get() else 'no'], True)
+        self.run(['configure', '--apply', '--game', self.game.get(), '--ipset', self.ipset.get(), '--strategy', self.strategy.get(), '--discord-fake', self.discord_fake.get(), '--game-fake', self.game_fake.get(), '--auto-check', 'yes' if self.auto_check.get() else 'no'], True)
 
     def dialog(self, title, width=760, height=400):
         window = Gtk.Window(title='Zaper — ' + title, transient_for=self.root, destroy_with_parent=True)
@@ -413,15 +411,6 @@ class App:
             self.row(content, self.button('Загрузить предложенные', lambda: self.run(['hosts-preview'], after=preview, quiet=True, payload=json.dumps({'text': text_of(editor)}))), self.button('Сохранить', save))
             window.show_all()
         self.run(['hosts-read'], after=opened, quiet=True)
-
-    def faceit_dialog(self):
-        window, content = self.dialog('FACEIT / CS2', 760, 220)
-        content.pack_start(label('Сервер CS2 IPv4:порт (необязательно для диагностики)'), False, False, 0)
-        server = Entry(); content.pack_start(server, False, False, 0)
-        self.row(content, self.button('Проверить', lambda: self.run(['faceit', '--server', server.get()], after=lambda output: self.result_dialog('Соединения серверов', output), quiet=True)),
-                 self.button('Исключить из UDP', lambda: self.run(['faceit-exclude', '--server', server.get(), '--apply'], True, after=self.refresh)),
-                 self.button('Вернуть обработку', lambda: self.run(['faceit-exclude', '--server', server.get(), '--remove', '--apply'], True, after=self.refresh)))
-        window.show_all(); return window
 
     def update_dialog(self):
         window, content = self.dialog('Обновление приложения', 780, 260)

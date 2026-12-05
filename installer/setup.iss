@@ -4,7 +4,7 @@ AppId={code:InstallerAppId}
 AppName=Zaper
 ; Keep installer recognition compatible with the 3.7/3.8 update dialogs.
 VersionInfoProductName=Zapret 2 Manager
-AppVersion=3.8.6
+AppVersion=3.8.7
 AppPublisher=Zapret 2 Manager Community
 DefaultDirName={commonappdata}\zapret2
 DisableDirPage=yes
@@ -21,7 +21,7 @@ ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=Zapret2Manager-Setup-3.8.6-x64
+OutputBaseFilename=Zapret2Manager-Setup-3.8.7-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -41,18 +41,23 @@ Name: "service"; Description: "Установить и включить служ
 [Files]
 Source: "{#Payload}\app\*"; DestDir: "{app}\app"; Excludes: "tests,tests\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Payload}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#Payload}\*"; DestDir: "{app}"; Excludes: "app\*,licenses\*,lua\*,http3\*,windivert.filter\*,winws2.exe,cygwin1.dll,WinDivert.dll,WinDivert64.sys,runtime-sha256.json,files\faceit_legacy_udp.bin"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs uninsneveruninstall
+Source: "{#Payload}\*"; DestDir: "{app}"; Excludes: "app\*,licenses\*,lua\*,http3\*,windivert.filter\*,winws2.exe,cygwin1.dll,WinDivert.dll,WinDivert64.sys,runtime-sha256.json"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\winws2.exe"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('winws2.exe', 'EB9807972C15F05A00416B0549D766A71C9186F8101D406E3CC6C16278164D9E')
 Source: "{#Payload}\cygwin1.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('cygwin1.dll', '103104A52E5293CE418944725DF19E2BF81AD9269B9A120D71D39028E821499B')
 Source: "{#Payload}\WinDivert.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('WinDivert.dll', '16ABD6A029E65557C6A309BEA7B13BF81FFF4E193567582E1CDDBF6719F323E0')
 Source: "{#Payload}\WinDivert64.sys"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('WinDivert64.sys', '8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2')
 Source: "{#Payload}\runtime-sha256.json"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#Payload}\files\faceit_legacy_udp.bin"; DestDir: "{app}\files"; Flags: ignoreversion uninsneveruninstall
 Source: "{#Payload}\lua\*"; DestDir: "{app}\lua"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\http3\*"; DestDir: "{app}\http3"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\windivert.filter\*"; DestDir: "{app}\windivert.filter"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\app\Zapret2Manager.exe"; DestName: "SetupRepair.exe"; Flags: dontcopy
 [InstallDelete]
+Type: files; Name: "{app}\app\FaceitPresetTests.cs"
+Type: files; Name: "{app}\files\faceit_legacy_udp.bin"
+Type: files; Name: "{app}\files\faceit-game-include.txt"
+Type: files; Name: "{app}\files\faceit-game-exclude.txt"
+Type: files; Name: "{app}\zapret2-faceit.ps1"
+Type: files; Name: "{app}\zapret2-faceit-worker.ps1"
 Type: files; Name: "{autodesktop}\Управление zapret 2.lnk"; Check: Not TestMode
 Type: files; Name: "{autodesktop}\zaper.lnk"; Tasks: desktopicon; Check: Not TestMode
 [Icons]

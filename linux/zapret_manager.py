@@ -36,12 +36,9 @@ class Settings:
     game: str = 'off'
     ipset: str = 'none'
     strategy: str = 'current'
-    game_udp_preset: str = 'native'
     discord_fake: str = 'ACTIVE_DISCORD_UDP.bin'
     game_fake: str = 'ACTIVE_GAME_UDP.bin'
     auto_check: bool = False
-    faceit_server_exclusions: bool = True
-    faceit_servers: list = dataclasses.field(default_factory=list)
     excluded_uids: list = dataclasses.field(default_factory=list)
     excluded_ips: list = dataclasses.field(default_factory=list)
     excluded_domains: list = dataclasses.field(default_factory=list)
@@ -53,17 +50,12 @@ class Settings:
             raise ValueError('Неизвестная область IPSet')
         if self.strategy not in STRATEGIES:
             raise ValueError('Неизвестная стратегия')
-        if self.game_udp_preset not in ('native', 'alt12-exp'):
-            raise ValueError('Неизвестный игровой UDP-профиль')
         import re
         for fake in (self.discord_fake, self.game_fake):
             if not isinstance(fake, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+\.bin', fake) or fake.startswith('.'):
                 raise ValueError('Недопустимое имя UDP-пакета')
-        if type(self.auto_check) is not bool or type(self.faceit_server_exclusions) is not bool:
+        if type(self.auto_check) is not bool:
             raise ValueError('Ожидаются логические параметры')
-        if not isinstance(self.faceit_servers, list) or len(self.faceit_servers)>10000:
-            raise ValueError('Некорректный список серверов FACEIT')
-        for address in self.faceit_servers: ipaddress.IPv4Address(address)
         if any(not isinstance(x, list) or len(x) > 10000 for x in (self.excluded_ips, self.excluded_domains, self.excluded_uids)):
             raise ValueError('Исключения должны быть списками ограниченного размера')
         if len(self.excluded_uids) > 128 or any(type(x) is not int or not 0 <= x < 2**32 for x in self.excluded_uids):
@@ -76,9 +68,18 @@ class Settings:
         return self
 
 
+def settings_from_dict(value):
+    value = dict(value)
+    for key in ('game_udp_preset', 'faceit_servers', 'faceit_server_exclusions'):
+        value.pop(key, None)
+    for key, fallback in (('game_fake', 'ACTIVE_GAME_UDP.bin'), ('discord_fake', 'ACTIVE_DISCORD_UDP.bin')):
+        if value.get(key) == 'faceit_legacy_udp.bin': value[key] = fallback
+    return Settings(**value).validate()
+
+
 def load_settings(path=None):
     path = CONFIG if path is None else path
-    return Settings(**json.loads(path.read_text())).validate() if path.exists() else Settings()
+    return settings_from_dict(json.loads(path.read_text())) if path.exists() else Settings()
 
 
 def atomic_save(settings, path=None):
@@ -183,13 +184,6 @@ def build_args(settings, runtime=None):
                 '--out-range=-n4', '--payload=all',
                 '--lua-desync=fake:blob=quic_google:repeats=5:payload=all',
                 '--lua-desync=fake:blob=game_udp:repeats=5:payload=all']
-    if settings.game_udp_preset == 'alt12-exp' and settings.game in ('udp', 'all') and settings.ipset != 'none':
-        args.insert(2, f'--blob=faceit_legacy_udp:@{runtime}/files/faceit_legacy_udp.bin')
-        start = args.index('--filter-udp=1024-65535')
-        section = args[start:]
-        section = [x for x in section if not x.startswith('--lua-desync=')]
-        section = ['--out-range=<n4' if x == '--out-range=-n4' else '--payload=unknown' if x == '--payload=all' else x for x in section]
-        args[start:] = section + ['--filter-l7=unknown', '--lua-desync=fake:blob=faceit_legacy_udp:repeats=10:payload=unknown']
     # Mutable IP lists live outside the immutable runtime; updates preserve its manifest.
     from zaper_state import IP_OVERLAY
     if IP_OVERLAY.is_file():
@@ -200,13 +194,6 @@ def build_args(settings, runtime=None):
         global_ex.append('--ipset-exclude-ip=' + ','.join(settings.excluded_ips))
     if settings.excluded_domains:
         global_ex.append('--hostlist-exclude-domains=' + ','.join(settings.excluded_domains))
-    if settings.faceit_server_exclusions and settings.faceit_servers:
-        # A server exclusion applies only to UDP sections, preserving its web traffic.
-        expanded=[]
-        for arg in args:
-            expanded.append(arg)
-            if arg.startswith('--filter-udp='): expanded.append('--ipset-exclude-ip='+','.join(settings.faceit_servers))
-        args=expanded
     result = list(global_ex)
     for arg in args:
         result.append(arg)
@@ -380,7 +367,6 @@ def network_probes():
         ('YouTube', 'https://www.youtube.com/', 'youtube'),
         ('YouTube API', 'https://youtubei.googleapis.com/generate_204', 'empty'),
         ('Discord Gateway', 'https://discord.com/api/v10/gateway', 'gateway'),
-        ('FACEIT', 'https://www.faceit.com/', 'http'),
     )
     for name, url, kind in targets:
         start = time.monotonic()
@@ -399,7 +385,7 @@ def network_probes():
             row['error'] = str(exc)
         row['seconds'] = round(time.monotonic() - start, 3)
         results.append(row)
-    return {'probes': results, 'note': 'HTTPS only. Discord voice, screen sharing and FACEIT match/Anti-Cheat are not verified.'}
+    return {'probes': results, 'note': 'HTTPS only. Discord voice and screen sharing are not verified.'}
 
 
 def diagnostics():
@@ -427,12 +413,10 @@ def main(argv=None):
     config.add_argument('--game', choices=['off', 'tcp', 'udp', 'all'])
     config.add_argument('--ipset', choices=['none', 'loaded', 'any'])
     config.add_argument('--strategy', choices=STRATEGIES)
-    config.add_argument('--game-udp-preset', choices=['native', 'alt12-exp'])
     config.add_argument('--apply',action='store_true')
     config.add_argument('--discord-fake')
     config.add_argument('--game-fake')
     config.add_argument('--auto-check', choices=['yes', 'no'])
-    config.add_argument('--faceit-server-exclusions', choices=['yes', 'no'])
     config.add_argument('--exclude-uid', type=int, action='append')
     config.add_argument('--exclude-ip', action='append')
     config.add_argument('--exclude-domain', action='append')
@@ -470,10 +454,10 @@ def main(argv=None):
             elif args.command == 'configure':
                 require_root()
                 def changed(settings):
-                    for key in ('game', 'ipset', 'strategy', 'game_udp_preset', 'discord_fake', 'game_fake'):
+                    for key in ('game', 'ipset', 'strategy', 'discord_fake', 'game_fake'):
                         if getattr(args, key) is not None:
                             setattr(settings, key, getattr(args, key))
-                    for key in ('auto_check', 'faceit_server_exclusions'):
+                    for key in ('auto_check',):
                         if getattr(args,key) is not None: setattr(settings,key,getattr(args,key)=='yes')
                     if args.clear_exclusions:
                         settings.excluded_uids = []

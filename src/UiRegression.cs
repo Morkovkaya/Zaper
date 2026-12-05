@@ -12,14 +12,13 @@ public static class UiRegression {
   string directory=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests");Directory.CreateDirectory(directory);var report=new List<string>();int failures=0;
   Action<bool,string> check=(ok,name)=>{report.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};
   var form=new MainForm();form.Shown+=async(s,e)=>{try{
-   check(form.Text=="Zaper 3.8.6","short zaper window title");
-   check(!All(form).OfType<Button>().Any(b=>b.Text.Contains("Настроить FACEIT")||b.Text=="График задержки"),"no duplicate FACEIT shortcut or separate graph launcher");
+   check(form.Text=="Zaper 3.8.7","short zaper window title");
+   check(!All(form).OfType<Button>().Any(b=>b.Text.IndexOf("FACEIT",StringComparison.OrdinalIgnoreCase)>=0||b.Text=="График задержки"),"no removed server tools or separate graph launcher");
    var strategyChoice=All(form).OfType<ComboBox>().FirstOrDefault(c=>c.Items.Contains("Fake TLS Auto (оригинальный)"));var savedStrategy=Network.Find(Core.Load().StrategyId);check(strategyChoice!=null&&strategyChoice.Items.Count==Network.Candidates().Length&&Network.Candidates().Any(c=>c.Id=="split-568-4pda"),"manual strategy selector lists all original zapret strategies");check(strategyChoice!=null&&savedStrategy!=null&&Equals(strategyChoice.SelectedItem,savedStrategy.Name),"saved strategy is selected in manual selector");check(All(form).OfType<Button>().Any(b=>b.Text=="Применить"&&b.Visible),"manual strategy has an apply action");
    check(All(form).OfType<LatencyPanel>().Count()==1,"graph embedded directly in diagnostics");
    check(await form.NetworkGraph.TestLocal(),"embedded diagnostics graph plots real loopback samples");
    check(await ParallelDownload(),"UI stays responsive while direct download cancels stalled proxy route");
    check(!All(form).OfType<Button>().Any(b=>b.Text.Contains("Обновить Hosts"))&&All(form).OfType<Button>().Any(b=>b.Text=="Hosts"),"Hosts editor entry replaces misleading update button");
-   using(var servers=new FaceForm()){var buttons=All(servers).OfType<Button>().ToArray();check(buttons.Length==1&&buttons[0].Text=="Проверить","server window has only the requested check action");}
    using(var preferences=new PreferencesForm(()=>{})){check(preferences.Text=="Настройки запуска и трея","launch and tray window has requested title");check(!All(preferences).OfType<Label>().Any(l=>l.Text.Contains("Крестик")),"tray settings omit redundant close hint");check(All(preferences).OfType<CheckBox>().Count()==4,"panel, service, hidden startup and error options have descriptions");}
    using(var excluded=new ExclusionForm()){check(excluded.Text=="Zaper — исключения приложений","exclusions title uses capital Zaper without 2");}
    using(var about=new AboutForm()){check(about.Text=="О Zaper"&&All(about).OfType<Label>().Any(l=>l.Text=="Zaper"),"About window uses capital Zaper");}

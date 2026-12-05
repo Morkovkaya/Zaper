@@ -108,7 +108,7 @@ def restore(identity, apply=False):
     if not re.fullmatch(r'\d{8}T\d{6}-[a-f0-9]{10}', identity):
         raise ValueError('Недопустимый номер записи истории')
     data = json.loads((STATE / 'history' / (identity + '.json')).read_text())
-    settings = backend().Settings(**data['settings']).validate()
+    settings = backend().settings_from_dict(data['settings'])
     return save_settings(settings, 'restore:' + identity,apply=apply)
 
 
@@ -130,11 +130,9 @@ def import_profile(value):
             raise ValueError('Некорректный Windows-профиль')
         settings = zm.Settings(game=source.get('Game', 'off'), ipset=source.get('IPSet', 'none'),
                                strategy=source.get('StrategyId', 'current'),
-                               game_udp_preset=source.get('GameUdpPreset', 'native'),
                                discord_fake=source.get('DiscordFake', 'ACTIVE_DISCORD_UDP.bin'),
                                game_fake=source.get('GameFake', 'ACTIVE_GAME_UDP.bin'),
-                               auto_check=source.get('AutoCheck', False),
-                               faceit_server_exclusions=source.get('FaceitServerExclusions', True))
+                               auto_check=source.get('AutoCheck', False))
         apps = value.get('Applications') or []
         if not isinstance(apps, list) or any(not isinstance(x, str) for x in apps):
             raise ValueError('Некорректный список EXE')
@@ -142,7 +140,7 @@ def import_profile(value):
     else:
         if value.get('schema') != 1 or value.get('platform') != 'linux' or value.get('application') != 'Zaper':
             raise ValueError('Неизвестный формат профиля Zaper')
-        settings = zm.Settings(**value['settings'])
+        settings = zm.settings_from_dict(value['settings'])
     settings.validate()
     return settings, skipped
 
@@ -154,7 +152,6 @@ def preset(name, settings=None):
         raise ValueError('Неизвестный готовый профиль')
     settings.game = 'udp' if name == 'gaming' else 'off'
     settings.ipset = 'loaded'
-    settings.game_udp_preset = 'alt12-exp' if name == 'gaming' else 'native'
     return settings
 
 

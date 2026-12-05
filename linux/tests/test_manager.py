@@ -12,6 +12,16 @@ import zapret_manager as manager
 
 
 class SettingsTests(unittest.TestCase):
+    def test_removed_server_settings_migrate_without_changing_user_exclusions(self):
+        value = {'game': 'udp', 'ipset': 'loaded', 'strategy': 'host-seq',
+                 'game_udp_preset': 'alt12-exp', 'faceit_servers': ['192.0.2.5'],
+                 'faceit_server_exclusions': True, 'excluded_ips': ['198.51.100.0/24']}
+        settings = manager.settings_from_dict(value)
+        self.assertEqual(settings.strategy, 'host-seq')
+        self.assertEqual(settings.excluded_ips, ['198.51.100.0/24'])
+        self.assertNotIn('faceit_servers', dataclasses.asdict(settings))
+        self.assertNotIn('game_udp_preset', dataclasses.asdict(settings))
+
     def test_reject_bad_values(self):
         for fields in ({'game': 'bad'}, {'ipset': 'bad'}, {'strategy': 'bad'},
                        {'excluded_uids': [-1]}, {'excluded_uids': [True]},

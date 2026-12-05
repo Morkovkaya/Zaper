@@ -60,7 +60,6 @@ try:
         assert json.loads(command.call_args.kwargs['payload']) == {'token':'fixture-secret'}
     token_window.destroy(); drain()
     assert token_window.token.get() == ''
-    faceit_window = app.faceit_dialog(); drain(); faceit_window.destroy(); drain()
     app.history_dialog(); wait(lambda: not app.busy)
     app.dialogs[0].destroy(); drain()
     app.hosts_dialog(); wait(lambda: not app.busy)

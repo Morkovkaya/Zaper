@@ -72,9 +72,6 @@ def http(name, url, kind='any', core=False, cancel=None, proxy=None, http3=False
                 if kind == 'youtube': row['success'] = bool(re.search(b'ytInitial|INNERTUBE|youtube', content))
                 elif kind == 'jpeg': row['success'] = len(content) > 1000 and content.startswith(b'\xff\xd8')
                 elif kind == 'gateway': row['success'] = str(json.loads(content).get('url', '')).startswith('wss://')
-                elif kind == 'oidc':
-                    data = json.loads(content)
-                    row['success'] = data.get('issuer') == 'https://api.faceit.com/auth' and str(data.get('token_endpoint', '')).startswith('https://api.faceit.com/')
                 if http3: row['success'] = status == 200 and len(parts) > 1 and parts[1] == '3'
             row['error'] = error.strip() if not row['success'] else ''
     except Cancelled: raise
@@ -194,25 +191,3 @@ def region(name, host, cancel=None):
     except Cancelled: raise
     except (OSError, RuntimeError, TimeoutError) as exc: row['result'] = str(exc)
     return row
-
-
-def faceit(server='', cancel=None, proxy=None):
-    ids = ('finland', 'germany', 'sweden', 'netherlands', 'france', 'uk', 'moscow', 'kazakhstan')
-    rows = parallel([lambda host=host: region(host, host+'.eu.ping.faceit.com', cancel) for host in ids] +
-                    [lambda: region('Cloudflare DNS', '1.1.1.1', cancel), lambda: region('Google DNS', '8.8.8.8', cancel)])
-    targets = [('FACEIT', 'https://www.faceit.com/', 'any'),
-               ('FACEIT OIDC', 'https://api.faceit.com/auth/v1/openid_configuration', 'oidc'),
-               ('Anti-Cheat HTTPS', 'https://ac-client-ws.faceit.com/', 'any'),
-               ('Discord', 'https://discord.com/api/v10/gateway', 'gateway'),
-               ('YouTube', 'https://www.youtube.com/', 'youtube')]
-    jobs = [lambda t=t, route=route: http(t[0]+(' · Proxy' if route else ' · Прямой'), t[1], t[2], cancel=cancel, proxy=route)
-            for t in targets for route in ([None, proxy] if proxy else [None])]
-    for row in parallel(jobs):
-        status = row['http']
-        row['result'] = ('HTTPS доступен; HTTP '+str(status)+'. Доступ аккаунта/Anti-Cheat не проверен' if status in (401,403,404,429) or status >= 500 else
-                         'Проверка HTTPS пройдена; матч не проверен' if row['success'] else 'Проверка не пройдена: '+str(status)+' '+row['error'])
-        rows.append(row)
-    if server:
-        started=time.monotonic()
-        rows.append(dict(name='Сервер матча', address=server, kind='game', result=a2s(server,cancel), milliseconds=round((time.monotonic()-started)*1000)))
-    return dict(rows=rows, note='ICMP/HTTPS/A2S не подтверждают вход в матч или работу Anti-Cheat')

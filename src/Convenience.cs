@@ -76,7 +76,7 @@ public static class Convenience {
   var current=Core.Backup();try{Core.Restore(Core.Read<Snapshot>(Path.Combine(full,"native-manifest.json")));}catch{Core.Restore(current);throw;}
  }
  public static SavedProfile Profile(string name){var c=Exclusions.Load();return new SavedProfile {Name=name,Settings=Core.Load(),Applications=c.Applications,ExclusionsEnabled=c.Enabled};}
- public static Settings Preset(bool gaming){var s=Core.Load();s.Game=gaming?"udp":"off";s.IPSet="loaded";s.GameUdpPreset=gaming?"flowseal-alt12":"native";s.FaceitServerExclusions=!gaming;return s;}
+ public static Settings Preset(bool gaming){var s=Core.Load();s.Game=gaming?"udp":"off";s.IPSet="loaded";return s;}
  public static async Task<string> ImportProfile(SavedProfile p,CancellationToken token){
   if(p==null||p.Settings==null)throw new Exception("Не найден профиль настроек");await Core.Validate(Core.Build(p.Settings),token);var previous=Core.Backup();var old=Exclusions.Load();
   string[] apps=(p.Applications??new string[0]).Select(Exclusions.Normalize).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 COMMANDS = {'history', 'restore', 'profile-export', 'profile-import', 'preset', 'repair', 'update-ips',
-            'hosts-read', 'hosts-preview', 'hosts-save', 'diagnostics-export', 'monitor', 'app-updates', 'measure', 'faceit', 'faceit-exclude', 'autotune', 'tune-cancel', 'tune-recover', 'tune-results',
+            'hosts-read', 'hosts-preview', 'hosts-save', 'diagnostics-export', 'monitor', 'app-updates', 'measure', 'autotune', 'tune-cancel', 'tune-recover', 'tune-results',
             'proxy-start', 'proxy-stop', 'proxy-status', 'proxy-recover', 'fake-list', 'app-download', 'app-install'}
 
 
@@ -28,9 +28,6 @@ def run(argv):
         parser.add_argument('--name', default='Мой профиль')
     elif command == 'monitor':
         parser.add_argument('--target', default='1.1.1.1')
-    elif command in ('faceit', 'faceit-exclude'):
-        parser.add_argument('--server', default='', required=command=='faceit-exclude')
-        if command=='faceit-exclude': parser.add_argument('--remove', action='store_true')
     elif command=='app-download':
         parser.add_argument('--directory',required=True)
     elif command=='proxy-start':
@@ -38,10 +35,10 @@ def run(argv):
         parser.add_argument('--port',type=int,default=10819)
         parser.add_argument('--upstream',type=int,default=10809)
         parser.add_argument('--desktop',choices=['manual','gnome','kde'],default='manual')
-    if command in ('restore','preset','profile-import','faceit-exclude'):parser.add_argument('--apply',action='store_true')
+    if command in ('restore','preset','profile-import'):parser.add_argument('--apply',action='store_true')
     args = parser.parse_args(argv[1:])
     try:
-        if command in ('restore', 'profile-import', 'preset', 'repair', 'update-ips', 'hosts-save', 'autotune', 'tune-cancel', 'tune-recover', 'faceit-exclude', 'app-install'):
+        if command in ('restore', 'profile-import', 'preset', 'repair', 'update-ips', 'hosts-save', 'autotune', 'tune-cancel', 'tune-recover', 'app-install'):
             zm.require_root()
         if command.startswith('proxy-'):
             import zaper_proxy as proxy
@@ -49,7 +46,7 @@ def run(argv):
             elif command=='proxy-stop': result=proxy.stop()
             elif command=='proxy-recover': result=proxy.recover()
             else: result=proxy.status()
-        elif command in ('autotune','tune-cancel','tune-recover','tune-results','measure','faceit','faceit-exclude'):
+        elif command in ('autotune','tune-cancel','tune-recover','tune-results','measure'):
             import zaper_network as network
             import zaper_tune as tune
             import threading, signal, os
@@ -64,16 +61,7 @@ def run(argv):
                 elif command=='tune-recover': result=tune.recover(force=True)
                 elif command=='tune-results': result=json.loads(tune.results_path().read_text()) if tune.results_path().exists() else []
                 elif command=='measure': result=network.measure(2,event)
-                elif command=='faceit': result=network.faceit(args.server,event,__import__('zaper_proxy').detected_proxy())
-                else:
-                    address,_=network.parse_server(args.server)
-                    def changed(settings):
-                        settings.faceit_servers=[x for x in settings.faceit_servers if x!=address]
-                        if not args.remove: settings.faceit_servers.append(address)
-                        settings.faceit_server_exclusions=True
-                        return settings
-                    result={'backup':state.save_settings(changed,'faceit-server-exclusion',apply=args.apply),'restart_required':True}
-                if command in ('measure','faceit'):
+                if command == 'measure':
                     # Diagnostics are unprivileged; exported data belongs to this user.
                     from zaper_proxy import home
                     state.atomic_bytes(home().parent/(command+'-results.json'),json.dumps(result,ensure_ascii=False).encode(),0o600)

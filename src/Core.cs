@@ -17,8 +17,6 @@ namespace ZapretManager {
 public class Settings {
  public string Game="off", IPSet="none", DiscordFake="ACTIVE_DISCORD_UDP.bin", GameFake="ACTIVE_GAME_UDP.bin", StrategyId="current", StrategyName="Текущая рабочая";
  public bool AutoCheck=false, AutoStart=true;
- public string GameUdpPreset="native";
- public bool FaceitServerExclusions=true;
 }
 public class CommandResult { public int Exit; public string Output, Error; }
 public class Snapshot { public string Directory, State, ImagePath; public int Start; }
@@ -68,8 +66,9 @@ public static class Core {
  }
  public static string Quote(string s) { if(s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))throw new ArgumentException("Недопустимое значение");return "\""+s+"\""; }
  public static string Build(Settings s,string baseText=null) {
+  if(s.GameFake=="faceit_legacy_udp.bin")s.GameFake="ACTIVE_GAME_UDP.bin";
+  if(s.DiscordFake=="faceit_legacy_udp.bin")s.DiscordFake="ACTIVE_DISCORD_UDP.bin";
   if(!new[]{"off","tcp","udp","all"}.Contains(s.Game) || !new[]{"none","loaded","any"}.Contains(s.IPSet))throw new ArgumentException("Неизвестный фильтр");
-  if(!new[]{"native","alt12-exp","flowseal-alt12","flowseal-exp"}.Contains(s.GameUdpPreset??"native"))throw new ArgumentException("Неизвестный игровой UDP-профиль");
   foreach(string fake in new[]{s.DiscordFake,s.GameFake}) if(Path.GetFileName(fake)!=fake || !File.Exists(PathOf("files\\"+fake)))throw new ArgumentException("Файл фейка отсутствует: "+fake);
   string text=baseText??File.ReadAllText(PathOf("manager-base.txt"));
   text=text.Replace("files\\ACTIVE_DISCORD_UDP.bin","files\\"+s.DiscordFake);
@@ -83,20 +82,6 @@ public static class Core {
    if(s.Game=="udp"||s.Game=="all") {text=text.Replace("--wf-udp-out=19294-19344,50000-50100","--wf-udp-out=443,1024-65535");text="--blob=game_udp:@"+Quote(PathOf("files\\"+s.GameFake))+"\r\n"+text;text+="\r\n--new\r\n--filter-udp=1024-65535 "+scope+" "+gameEx+" --out-range=-n4 --payload=all\r\n--lua-desync=fake:blob=quic_google:repeats=5\r\n--lua-desync=fake:blob=game_udp:repeats=5\r\n";}
   }
   foreach(string part in new[]{"blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=8","pos=1:seqovl=664:seqovl_pattern=tls_max:tcp_ts_up","blob=quic_google:repeats=5","blob=game_udp:repeats=5"})text=text.Replace(part,part+":payload=all");
-  if(s.GameUdpPreset=="alt12-exp"&&(s.Game=="udp"||s.Game=="all")&&s.IPSet!="none"){
-   string blob=PathOf("files\\faceit_legacy_udp.bin");if(!File.Exists(blob))throw new FileNotFoundException("Фейк совместимости ALT12 / EXP отсутствует",blob);
-   text="--blob=faceit_legacy_udp:@"+Quote(blob)+"\r\n"+text;
-   text=Regex.Replace(text,@"(?m)(--filter-udp=1024-65535[^\r\n]*)(\r?\n)--lua-desync=fake:blob=quic_google:repeats=5:payload=all\r?\n--lua-desync=fake:blob=game_udp:repeats=5:payload=all",m=>m.Groups[1].Value.Replace("--out-range=-n4","--out-range=<n4").Replace("--payload=all","--filter-l7=unknown --payload=unknown")+m.Groups[2].Value+"--lua-desync=fake:blob=faceit_legacy_udp:repeats=10:payload=unknown");
-  }
-  if((s.GameUdpPreset=="flowseal-alt12"||s.GameUdpPreset=="flowseal-exp")&&(s.Game=="udp"||s.Game=="all")&&s.IPSet!="none"){
-   text="--blob=faceit_legacy_udp:@"+Quote(PathOf("files\\faceit_legacy_udp.bin"))+"\r\n"+text;
-   bool exp=s.GameUdpPreset=="flowseal-exp";
-   if(exp)text="--blob=faceit_quic_4pda:@"+Quote(PathOf("files\\quic_initial_4pda.to.bin"))+"\r\n"+text;
-   string attack=exp?"--lua-desync=fake:blob=faceit_quic_4pda:repeats=5:payload=all\r\n--lua-desync=fake:blob=faceit_legacy_udp:repeats=5:payload=all":"--lua-desync=fake:blob=faceit_legacy_udp:repeats=10:payload=all";
-   string gameInclude=PathOf("files\\faceit-game-include.txt");
-   text=Regex.Replace(text,@"(?m)(--filter-udp=1024-65535[^\r\n]*)(\r?\n)--lua-desync=fake:blob=quic_google:repeats=5:payload=all\r?\n--lua-desync=fake:blob=game_udp:repeats=5:payload=all",m=>m.Groups[1].Value+(s.IPSet=="loaded"&&File.Exists(gameInclude)?" --ipset="+Quote(gameInclude):"")+m.Groups[2].Value+attack);
-  }
-  string face=PathOf("files\\faceit-game-exclude.txt");if(s.FaceitServerExclusions&&File.Exists(face)&&File.ReadAllLines(face).Any(l=>Regex.IsMatch(l,@"^\d+\.")))text=Regex.Replace(text,@"(?m)(--filter-udp=[^\r\n]*)",m=>m.Value+" --ipset-exclude="+Quote(face));
   return EnsureBlobs(text);
  }
  public static async Task Validate(string text,CancellationToken token) {
@@ -128,6 +113,11 @@ public static class Core {
  public static void Restore(Snapshot snap) {
   string full=Path.GetFullPath(snap.Directory);if(!full.StartsWith(Path.GetFullPath(PathOf("native-backups"))+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new Exception("Недопустимая резервная копия");
   if(State()!="NotInstalled")Control("Off");foreach(string f in new[]{"manager-base.txt","config.txt","manager-settings.json"})File.Copy(Path.Combine(full,f),PathOf(f),true);
+  string restoredSettings=File.ReadAllText(PathOf("manager-settings.json"));
+  if(restoredSettings.Contains("\"GameUdpPreset\"")||restoredSettings.Contains("\"FaceitServerExclusions\"")){
+   var migrated=Load();string rebuilt=Build(migrated);Validate(rebuilt,CancellationToken.None).GetAwaiter().GetResult();
+   File.WriteAllText(PathOf("config.txt"),rebuilt+"\r\n",Encoding.ASCII);Write(PathOf("manager-settings.json"),migrated);
+  }
   using(var k=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\"+Service,true)){if(k!=null){ConfigureService(Service,snap.ImagePath,start:3);}}
   if(File.Exists(Path.Combine(full,"app-exclusions.json")))File.Copy(Path.Combine(full,"app-exclusions.json"),PathOf("app-exclusions.json"),true);
   if(snap.State=="Running")Control("On");using(var k=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\"+Service,true)){if(k!=null)ConfigureService(Service,start:(uint)snap.Start);}

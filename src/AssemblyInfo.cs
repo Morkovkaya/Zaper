@@ -1,5 +1,5 @@
 using System.Reflection;
 [assembly: AssemblyTitle("Zaper")]
-[assembly: AssemblyDescription("Native Windows application for zapret2, network diagnostics, FACEIT and proxy upload protection")]
-[assembly: AssemblyVersion("3.8.6.0")]
-[assembly: AssemblyFileVersion("3.8.6.0")]
+[assembly: AssemblyDescription("Native Windows application for zapret2, network diagnostics and proxy upload protection")]
+[assembly: AssemblyVersion("3.8.7.0")]
+[assembly: AssemblyFileVersion("3.8.7.0")]

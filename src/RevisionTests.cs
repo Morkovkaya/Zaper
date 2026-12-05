@@ -27,7 +27,6 @@ public static class RevisionTests {
     string list=await Downloads.IPSet(CancellationToken.None);check(Core.ValidateIPSet(list)>0,"real official IP list downloaded through available network route");
     string hosts=await Downloads.Fetch("https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/.service/hosts",CancellationToken.None);check(HostsEditor.Validate(hosts)>0,"real proposed Hosts download validates without changing system file");
     Core.Service="zapret2-ux-test";if(Core.State()!="NotInstalled")throw new Exception("UX test service name is occupied");string old=File.ReadAllText(Core.PathOf("lists\\ipset-all.txt"));string result=await Core.UpdateIPs(CancellationToken.None);check(Core.ValidateIPSet(File.ReadAllText(Core.PathOf("lists\\ipset-all.txt")))>0&&result.StartsWith("IPSet обновлён"),"IP update button backend replaces list and validates engine configuration");check(File.ReadAllText(Core.PathOf("lists\\ipset-all.txt.native-backup"))==old,"IP update preserves previous list backup");
-    var rows=await Network.Faceit("",CancellationToken.None);check(rows.Any(r=>r.Name=="Cloudflare DNS")&&rows.Any(r=>r.Name=="Google DNS")&&rows.Count(r=>r.Kind=="region")==10,"server diagnostics include eight FACEIT regions and two independent nodes");
    }
   }catch(Exception e){check(false,e.ToString());}finally{Core.Root=root;Core.Service=service;}lines.Add("Failures: "+failures);File.WriteAllLines(report,lines,Encoding.UTF8);return failures==0?0:1;
  }

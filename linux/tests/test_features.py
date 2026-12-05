@@ -98,7 +98,8 @@ class PersistenceTests(unittest.TestCase):
         windows = {'Name': 'Игры', 'Settings': {'Game': 'udp', 'IPSet': 'loaded', 'StrategyId': 'host-seq', 'GameUdpPreset': 'alt12-exp'},
                    'Applications': [r'C:\Users\Alice\game.exe']}
         imported, skipped = state.import_profile(windows)
-        self.assertEqual((imported.strategy, imported.game_udp_preset), ('host-seq', 'alt12-exp'))
+        self.assertEqual(imported.strategy, 'host-seq')
+        self.assertNotIn('game_udp_preset', dataclasses.asdict(imported))
         self.assertEqual(skipped, ['game.exe'])
 
     def test_foreign_profile_schema_rejected(self):
@@ -198,22 +199,18 @@ class PackagedTests(unittest.TestCase):
     def setUpClass(cls):
         if not zm.RUNTIME.exists(): raise unittest.SkipTest('Run from packaged release')
 
-    def test_all_nine_strategies_and_both_game_presets(self):
+    def test_all_nine_strategies_and_game_modes(self):
         for strategy in zm.STRATEGIES:
-            for preset in ('native', 'alt12-exp'):
+            for preset in ('native',):
                 for game in ('off', 'tcp', 'udp', 'all'):
                     for ipset in ('none', 'loaded', 'any'):
                         with self.subTest(strategy=strategy, preset=preset, game=game, ipset=ipset):
-                            zm.validate_engine(zm.Settings(strategy=strategy, game_udp_preset=preset, game=game, ipset=ipset))
+                            zm.validate_engine(zm.Settings(strategy=strategy, game=game, ipset=ipset))
 
-    def test_all_fake_files_and_faceit_exclusions_are_accepted(self):
+    def test_all_fake_files_are_accepted(self):
         for fake in (zm.RUNTIME/'files').glob('*.bin'):
-            for enabled in (False,True):
-                settings=zm.Settings(game='all',ipset='loaded',discord_fake=fake.name,game_fake=fake.name,
-                                     faceit_servers=['192.0.2.5'],faceit_server_exclusions=enabled)
-                zm.validate_engine(settings)
-                args=zm.build_args(settings)
-                self.assertEqual(any('192.0.2.5' in x for x in args),enabled)
+            settings=zm.Settings(game='all',ipset='loaded',discord_fake=fake.name,game_fake=fake.name)
+            zm.validate_engine(settings)
         for fake in ('../bad.bin','/tmp/bad.bin','not-here.bin'):
             with self.assertRaises(ValueError):zm.validate_engine(zm.Settings(game_fake=fake))
 

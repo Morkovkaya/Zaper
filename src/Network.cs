@@ -16,7 +16,6 @@ namespace ZapretManager {
 public class Sample { public string Target,Error="";public bool Core,Success,Unknown;public int Http;public double Seconds; }
 public class Measurement {public List<Sample> Samples=new List<Sample>();public int Good {get{return Samples.Count(s=>s.Success);}}public int Media {get{return Samples.Count(s=>s.Target.StartsWith("Discord media")&&s.Success);}}public bool Valid {get{return Samples.Any(s=>s.Core)&&Samples.Where(s=>s.Core).GroupBy(s=>s.Target).All(g=>g.Count(s=>s.Success)>g.Count()/2)&&!Samples.Any(s=>s.Target.StartsWith("Discord media")&&!s.Success&&!s.Unknown);}}public double Median {get{return Quantile(.5);}}public double P90 {get{return Quantile(.9);}} double Quantile(double f){var t=Samples.Where(s=>s.Success&&s.Seconds>0).Select(s=>s.Seconds).OrderBy(x=>x).ToArray();return t.Length==0?6:t[(int)Math.Floor((t.Length-1)*f)];}}
 public class Candidate {public string Id,Name,Error;public string[] Lua;public Measurement Measurement;}
-public class FaceRow {public string Name{get;set;}public string Address{get;set;}public string Ping{get;set;}public string Loss{get;set;}public string Result{get;set;}public string Kind{get;set;}}
 public static class Network {
  static string Curl {get{return Path.Combine(Environment.SystemDirectory,"curl.exe");}}
  public static async Task<Sample> Http(string name,string url,string kind,bool core,CancellationToken token,string proxy=null) {
@@ -25,20 +24,10 @@ public static class Network {
    s.Success=r.Exit==0&&(kind=="empty"?s.Http==204:kind=="cdn"?new[]{200,403,404}.Contains(s.Http):kind=="any"?s.Http>0:s.Http==200);s.Error=r.Error.Trim();
    if(s.Success&&kind=="youtube")s.Success=Regex.IsMatch(File.ReadAllText(body),"ytInitial|INNERTUBE|youtube");
    if(s.Success&&kind=="jpeg"){var b=File.ReadAllBytes(body);s.Success=b.Length>1000&&b[0]==255&&b[1]==216;}
-   if(s.Success&&kind=="oidc"){try {var o=Core.Read<Dictionary<string,object>>(body);s.Success=(string)o["issuer"]=="https://api.faceit.com/auth"&&((string)o["token_endpoint"]).StartsWith("https://api.faceit.com/");}catch{s.Success=false;}}
    if(s.Success&&kind=="gateway"){try {var o=Core.Read<Dictionary<string,object>>(body);s.Success=((string)o["url"]).StartsWith("wss://");}catch{s.Success=false;}}
   }catch(OperationCanceledException){throw;}catch(Exception e){s.Error=e.Message;}finally{if(File.Exists(body))File.Delete(body);}return s;
  }
- public static string FaceitHttpResult(Sample s,bool transportOnly) {
-  if(s.Http==0)return "Нет HTTPS-ответа: "+s.Error;
-  if(s.Http==404)return transportOnly?"HTTPS доступен; у корня службы нет страницы (404). Работа Anti-Cheat не проверена":"HTTPS доступен; страница не найдена (404). Проверка сервиса не пройдена";
-  if(s.Http==401)return "HTTPS доступен; требуется авторизация (401). Доступ аккаунта не проверен";
-  if(s.Http==403)return "HTTPS доступен; запрос отклонён (403), возможна защита от ботов. Доступ в браузере не проверен";
-  if(s.Http==429)return "HTTPS доступен; лимит запросов (429). Повторите позже";
-  if(s.Http>=500)return "HTTPS доступен; ошибка сервера HTTP "+s.Http;
-  if(!s.Success)return "Проверка не пройдена: HTTP "+s.Http+"; "+(string.IsNullOrWhiteSpace(s.Error)?"неожиданное содержимое ответа":s.Error);
-  return transportOnly?"HTTPS доступен (HTTP "+s.Http+"); работа Anti-Cheat не проверена":"Проверка HTTPS пройдена: HTTP "+s.Http;
- }
+
  public static async Task<Sample> Quic(CancellationToken token) {
   var w=Stopwatch.StartNew();var s=new Sample {Target="YouTube QUIC HTTP/3 direct",Core=false};
   try {var r=await Core.Run(Core.PathOf("http3\\usr\\local\\bin\\curl.exe"),"--noproxy www.youtube.com --http3-only --connect-timeout 3 --max-time 8 -sS -o /dev/null -w \"%{http_code} %{http_version}\" --cacert "+Core.Quote(Core.PathOf("http3\\ca-bundle.crt"))+" https://www.youtube.com/",token,11000,Core.PathOf("http3\\bin"));s.Success=r.Exit==0&&r.Output.Trim()=="200 3";s.Error=r.Error;}catch(OperationCanceledException){throw;}catch(Exception e){s.Error=e.Message;}s.Seconds=w.Elapsed.TotalSeconds;return s;
@@ -103,15 +92,5 @@ public static class Network {
    Core.Restore(snap);if(File.Exists(journal))File.Delete(journal);if(File.Exists(snapshotFile))File.Delete(snapshotFile);
   }finally{if(own)mutex.ReleaseMutex();}}
  }
- public static IPEndPoint ParseServer(string value){string v=Regex.Replace(value.Trim(),@"^connect\s+","");Match m=Regex.Match(v,@"^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$");IPAddress ip;int port;if(!m.Success||!IPAddress.TryParse(m.Groups[1].Value,out ip)||!int.TryParse(m.Groups[2].Value,out port)||port<1||port>65535)throw new Exception("Введите IPv4:порт сервера матча");return new IPEndPoint(ip,port);}
- public static async Task<List<FaceRow>> Faceit(string server,CancellationToken token) {
-  string[] names={"Финляндия","Германия","Швеция","Нидерланды","Франция","Великобритания","Москва","Казахстан"};string[] ids={"finland","germany","sweden","netherlands","france","uk","moscow","kazakhstan"};
-  var jobs=ids.Select((id,i)=>Region(names[i],id+".eu.ping.faceit.com",token)).ToArray();var rows=(await Task.WhenAll(jobs.Concat(new[]{Region("Cloudflare DNS","1.1.1.1",token),Region("Google DNS","8.8.8.8",token)}))).ToList();
-  string[] urls={"https://www.faceit.com/","https://api.faceit.com/auth/v1/openid_configuration","https://ac-client-ws.faceit.com/","https://discord.com/api/v10/gateway","https://www.youtube.com/"};string proxy=Core.Proxy();foreach(var url in urls)foreach(string mode in proxy==""?new[]{"Прямой"}:new[]{"Прямой","Proxy"}){token.ThrowIfCancellationRequested();var s=await Http(new Uri(url).Host,url,url.Contains("discord.com")?"gateway":url.Contains("youtube.com")?"youtube":url.Contains("openid_configuration")?"oidc":"any",false,token,mode=="Proxy"?proxy:null);rows.Add(new FaceRow {Name=s.Target+" · "+mode,Address=url,Ping=Math.Round(s.Seconds*1000).ToString()+" мс HTTP",Loss="—",Kind="https",Result=FaceitHttpResult(s,new Uri(url).Host=="ac-client-ws.faceit.com")});}
-  if(!string.IsNullOrWhiteSpace(server)){var ep=ParseServer(server);string result="UDP без ответа; допуск в матч не установлен";var sw=Stopwatch.StartNew();using(var u=new UdpClient()){try{u.Connect(ep);var b=new byte[]{255,255,255,255,84}.Concat(Encoding.ASCII.GetBytes("Source Engine Query\0")).ToArray();for(int tries=0;tries<2;tries++){await u.SendAsync(b,b.Length);var task=u.ReceiveAsync();if(await Task.WhenAny(task,Task.Delay(2500,token))!=task){token.ThrowIfCancellationRequested();break;}var a=(await task).Buffer;if(a.Length>=6&&a.Take(4).All(x=>x==255)&&a[4]==73){result="A2S_INFO ответил; вход требует CS2 и Anti-Cheat";break;}if(a.Length==9&&a[4]==65){b=b.Concat(a.Skip(5)).ToArray();continue;}break;}}catch(OperationCanceledException){throw;}catch(Exception e){result+="; "+e.Message;}}rows.Add(new FaceRow {Name="Сервер матча",Address=ep.ToString(),Ping=Math.Round(sw.Elapsed.TotalMilliseconds)+" мс",Loss="—",Kind="game",Result=result});}Core.Write(Core.PathOf("native-faceit-results.json"),new {Date=DateTime.Now,Rows=rows});return rows;
- }
- static async Task<FaceRow> Region(string name,string host,CancellationToken token){var row=new FaceRow {Name=name,Address=host,Ping="—",Loss="—",Kind="region"};try{var ip=await Resolve(host);row.Address+=" / "+ip;var times=new List<long>();for(int n=0;n<6;n++){token.ThrowIfCancellationRequested();using(var p=new Ping()){try{var r=await p.SendPingAsync(ip,900);if(r.Status==IPStatus.Success)times.Add(r.RoundtripTime);}catch{}}await Task.Delay(150,token);}times.Sort();row.Ping=times.Count==0?"—":times[(times.Count-1)/2]+" мс";row.Loss=Math.Round((6-times.Count)*100.0/6)+"%";row.Result=times.Count==0?"ICMP не отвечает; блокировка игры не доказана":"Диагностический узел доступен; вход в матч не проверен";}catch(OperationCanceledException){throw;}catch(Exception e){row.Result="DNS: "+e.Message;}return row;}
- public static async Task FaceitUdpPreset(bool compatible,CancellationToken token){var settings=Core.Load();if(compatible){settings.GameUdpPreset="flowseal-alt12";settings.Game="udp";settings.IPSet="loaded";settings.FaceitServerExclusions=false;}else{settings.GameUdpPreset="native";settings.FaceitServerExclusions=true;}await Core.Apply(settings,token);}
- public static async Task ServerExclude(string server,bool exclude,CancellationToken token){Core.Guard();string ip=ParseServer(server).Address.ToString();string f=Core.PathOf("files\\faceit-game-exclude.txt");byte[] old=File.Exists(f)?File.ReadAllBytes(f):null;var ips=old==null?new List<string>():File.ReadAllLines(f).ToList();ips.RemoveAll(l=>l.Trim()==ip);if(exclude)ips.Add(ip);try{File.WriteAllLines(f,ips,Encoding.ASCII);var settings=Core.Load();settings.FaceitServerExclusions=true;await Core.Apply(settings,token);}catch{if(old==null)File.Delete(f);else File.WriteAllBytes(f,old);throw;}}
 }
 }

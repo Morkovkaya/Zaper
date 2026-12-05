@@ -2,6 +2,9 @@ param([string]$InnoCompiler='', [switch]$SkipInstaller)
 $ErrorActionPreference='Stop'
 $root=$PSScriptRoot
 $payload=Join-Path $root 'build\payload'
+$buildRoot=[IO.Path]::GetFullPath((Join-Path $root 'build')).TrimEnd('\')+'\'
+if(![IO.Path]::GetFullPath($payload).StartsWith($buildRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'Invalid payload build directory'}
+if(Test-Path -LiteralPath $payload){Remove-Item -LiteralPath $payload -Recurse -Force}
 New-Item -ItemType Directory $payload -Force | Out-Null
 Copy-Item "$root\vendor\runtime\*" $payload -Recurse -Force
 Copy-Item "$root\LICENSE" "$payload\licenses\Zapret2Manager-MIT.txt" -Force
@@ -15,7 +18,7 @@ if($LASTEXITCODE){throw 'C# compilation failed'}
 Copy-Item "$app\Zapret2Manager.exe" "$app\Zapret2Service.exe" -Force
 Copy-Item "$root\src\*.cs" $app -Force
 $manifest=[ordered]@{}
-$paths=@('winws2.exe','cygwin1.dll','WinDivert.dll','WinDivert64.sys','app\Zapret2Service.exe','files\faceit_legacy_udp.bin')+@(Get-ChildItem "$payload\lua" -File -Recurse | ForEach-Object {$_.FullName.Substring($payload.Length+1)})
+$paths=@('winws2.exe','cygwin1.dll','WinDivert.dll','WinDivert64.sys','app\Zapret2Service.exe')+@(Get-ChildItem "$payload\lua" -File -Recurse | ForEach-Object {$_.FullName.Substring($payload.Length+1)})
 foreach($path in $paths){$manifest[$path]=(Get-FileHash -LiteralPath "$payload\$path" -Algorithm SHA256).Hash}
 $manifest | ConvertTo-Json | Set-Content "$payload\runtime-sha256.json" -Encoding UTF8
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -47,4 +50,4 @@ if(!$SkipInstaller){
  if($LASTEXITCODE){throw 'Installer compilation failed'}
 }
 Write-Output "Application: $app\Zapret2Manager.exe"
-if(!$SkipInstaller){Write-Output "Installer: $root\dist\Zapret2Manager-Setup-3.8.6-x64.exe"}
+if(!$SkipInstaller){Write-Output "Installer: $root\dist\Zapret2Manager-Setup-3.8.7-x64.exe"}
