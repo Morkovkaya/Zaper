@@ -92,6 +92,18 @@ class ProxyStateTests(unittest.TestCase):
             with self.assertRaises(ValueError): proxy.Relay(rate=rate)
         with self.assertRaises(ValueError):proxy.Relay(port=10809)
 
+    def test_lock_waits_for_watchdog_release_window(self):
+        entered=threading.Event()
+        def holder():
+            with proxy.lock():
+                entered.set();time.sleep(.12)
+        thread=threading.Thread(target=holder);thread.start();self.assertTrue(entered.wait(1))
+        try:
+            started=time.monotonic()
+            with proxy.lock(timeout=.5): pass
+            self.assertGreaterEqual(time.monotonic()-started,.08)
+        finally:thread.join(1);self.assertFalse(thread.is_alive())
+
     def test_real_daemon_start_stop_collision_and_sigkill_watchdog(self):
         if os.geteuid()==0:self.skipTest('daemon CLI is intentionally per-user; run as ordinary user')
         server=socket.socket();server.bind(('127.0.0.1',0));server.listen();server.settimeout(.2)
