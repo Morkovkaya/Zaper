@@ -27,6 +27,7 @@ public static class Tests {
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
    await InstallTransactionRegression(Check);
+   await IPSetUpdateRegression(Check);
    FlowsealAlt14Regression(Check);
    FlowsealAlt4Regression(Check);
    UdpTuningRegression(Check);
@@ -70,6 +71,18 @@ public static class Tests {
   steps.Clear();failed=false;
   try{await Core.InstallServiceTransaction(()=>{steps.Add("create");throw new InvalidOperationException("simulated create failure");},()=>{steps.Add("start");return Task.CompletedTask;},()=>{steps.Add("rollback");return Task.CompletedTask;});}catch(InvalidOperationException){failed=true;}
   check(failed&&string.Join(",",steps)=="create","failed service creation does not run cleanup for a service that was not created");
+ }
+ static async Task IPSetUpdateRegression(Action<bool,string> check){
+  string previous=Core.Root;string root=Path.Combine(Path.GetTempPath(),"zaper-ipset-update-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(root,"lists"));Core.Root=root;
+  string path=Core.PathOf("lists\\ipset-all.txt");byte[] original=Encoding.ASCII.GetBytes("192.0.2.0/24\r\n");File.WriteAllBytes(path,original);
+  try{
+   bool invalid=false;try{await Core.ReplaceIPSet("not-an-ip\n",CancellationToken.None,()=>Task.CompletedTask);}catch{invalid=true;}
+   check(invalid&&File.ReadAllBytes(path).SequenceEqual(original),"invalid IPSet update is rejected before replacing the current list");
+   bool failed=false;try{await Core.ReplaceIPSet("198.51.100.0/24\n",CancellationToken.None,()=>Task.FromException(new InvalidOperationException("simulated apply failure")));}catch(InvalidOperationException e){failed=e.Message=="simulated apply failure";}
+   check(failed&&File.ReadAllBytes(path).SequenceEqual(original),"failed IPSet application restores the exact previous list");
+   string result=await Core.ReplaceIPSet("198.51.100.0/24\n203.0.113.0/24\n",CancellationToken.None,()=>Task.CompletedTask);
+   check(result=="IPSet обновлён: 2"&&File.ReadAllText(path)=="198.51.100.0/24\n203.0.113.0/24\n","validated IPSet update is committed after successful application");
+  }finally{Core.Root=previous;Directory.Delete(root,true);}
  }
  static void FlowsealAlt14Regression(Action<bool,string> check){
   var candidate=Network.Find("flowseal-2.0-alt14");
