@@ -25,6 +25,7 @@ public static class Tests {
  static string Normalize(string text){return text.Replace("\r\n","\n").TrimEnd();}
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
+   await InstallTransactionRegression(Check);
    Check(MainForm.ServiceActionText("Running")=="Выключить zapret"&&MainForm.ServiceActionText("Stopped")=="Включить zapret"&&MainForm.ServiceActionText("NotInstalled")=="Установить службу","home service action follows running, stopped and missing states");
    var oldSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"GameUdpPreset\":\"flowseal-exp\",\"FaceitServerExclusions\":true}");
    string migratedConfig=Core.Build(oldSettings);
@@ -48,6 +49,22 @@ public static class Tests {
    }
   }catch(Exception e){Check(false,e.ToString());}lines.Add("Failures: "+failures);File.WriteAllLines(report,lines,Encoding.UTF8);return failures==0?0:1;
  }
+ static async Task InstallTransactionRegression(Action<bool,string> check){
+  var steps=new List<string>();
+  await Core.InstallServiceTransaction(()=>{steps.Add("create");return Task.CompletedTask;},()=>{steps.Add("start");return Task.CompletedTask;},()=>{steps.Add("rollback");return Task.CompletedTask;});
+  check(string.Join(",",steps)=="create,start","successful service install keeps created service");
+  steps.Clear();bool failed=false;
+  try{await Core.InstallServiceTransaction(()=>{steps.Add("create");return Task.CompletedTask;},()=>{steps.Add("start");throw new InvalidOperationException("simulated startup failure");},()=>{steps.Add("rollback");return Task.CompletedTask;});}catch(InvalidOperationException e){failed=e.Message=="simulated startup failure";}
+  check(failed&&string.Join(",",steps)=="create,start,rollback","failed service start rolls back new service and preserves cause");
+  string config=Path.Combine(Path.GetTempPath(),"zaper-install-transaction-"+Guid.NewGuid().ToString("N")+".txt");byte[] original=Encoding.ASCII.GetBytes("previous configuration\r\n");File.WriteAllBytes(config,original);
+  try{await Core.InstallServiceTransaction(()=>Task.CompletedTask,()=>{File.WriteAllText(config,"partial new configuration");throw new InvalidOperationException("write/start failure");},()=>{Core.RestoreInstallConfig(config,original);return Task.CompletedTask;});}catch(InvalidOperationException){}
+  check(File.ReadAllBytes(config).SequenceEqual(original),"failed install restores exact previous configuration");File.Delete(config);
+  config=Path.Combine(Path.GetTempPath(),"zaper-install-transaction-"+Guid.NewGuid().ToString("N")+".txt");Core.RestoreInstallConfig(config,null);check(!File.Exists(config),"rollback removes config created by failed first install");
+  steps.Clear();failed=false;
+  try{await Core.InstallServiceTransaction(()=>{steps.Add("create");throw new InvalidOperationException("simulated create failure");},()=>{steps.Add("start");return Task.CompletedTask;},()=>{steps.Add("rollback");return Task.CompletedTask;});}catch(InvalidOperationException){failed=true;}
+  check(failed&&string.Join(",",steps)=="create","failed service creation does not run cleanup for a service that was not created");
+ }
+ public static async Task<int> RunInstallTransactionTest(string report){var results=new List<string>();int failures=0;await InstallTransactionRegression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  static async Task Integration(CancellationToken token){var snap=Core.Backup();try{Core.Guard();Core.Control("Off");Check(Core.State()=="Stopped","native stop service");Core.Service="zapret2-native-test";try{await Core.Install(token);Check(Core.State()=="Running","native SCM create/start test service");Core.Control("Restart");Check(Core.State()=="Running","native service restart");await Core.Remove(token);Check(Core.State()=="NotInstalled","native test service remove");}finally{if(Core.State()!="NotInstalled")Core.Remove(token).GetAwaiter().GetResult();Core.Service="zapret2";}}finally{Core.Service="zapret2";Core.Restore(snap);}Check(Core.State()==snap.State,"original service restored after install/remove tests");
   using(var cts=new CancellationTokenSource()){bool cancelled=false;try{await Network.Tune(cts.Token,(p,m)=>cts.CancelAfter(100));}catch(OperationCanceledException){cancelled=true;}Check(cancelled,"autotuner cancellation completes without mutex ownership error");}Check(!File.Exists(Core.PathOf("autotune-pending.json"))&&Core.State()==snap.State&&new[]{"manager-base.txt","config.txt","manager-settings.json"}.All(f=>File.ReadAllBytes(Core.PathOf(f)).SequenceEqual(File.ReadAllBytes(Path.Combine(snap.Directory,f)))),"autotuner cancellation restores exact configuration/state");Check(!Core.Context().Contains("Radmin"),"unused Radmin adapter is not reported as Internet VPN");
   string originalProxy=Core.Proxy();if(originalProxy=="127.0.0.1:10809"){try{await Relay.On(17,token);Check(Core.Proxy()=="127.0.0.1:10819","native relay activation");var s=await Network.Http("Discord proxy","https://discord.com/api/v10/gateway","gateway",true,token,Core.Proxy());Check(s.Success,"Discord TLS passes through native relay");var live=Core.Read<RelayLive>(Core.PathOf("vpn-upload-live.json"));using(var p=Process.GetProcessById(live.PID)){p.Kill();p.WaitForExit(4000);}for(int n=0;n<50&&Core.Proxy()=="127.0.0.1:10819";n++)await Task.Delay(100);Check(Core.Proxy()==originalProxy,"native watchdog restores proxy after relay crash");}finally{Relay.Off();}}else lines.Add("SKIP: real relay integration requires Happ proxy 10809; local relay test passed");

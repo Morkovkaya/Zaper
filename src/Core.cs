@@ -134,9 +134,26 @@ public static class Core {
  }
  public static async Task Install(CancellationToken token) {
   Guard();var s=Load();var text=Build(s);await Validate(text,token);
-  if(State()=="NotInstalled"){IntPtr manager=OpenSCManager(null,null,3);if(manager==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();try{IntPtr handle=CreateService(manager,Service,"zapret 2 DPI bypass",0xF01FF,0x10,s.AutoStart?2u:3u,1,Quote(ServicePaths.Host)+" --engine-service "+Service,null,IntPtr.Zero,null,null,null);if(handle==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();CloseServiceHandle(handle);File.WriteAllText(PathOf("config.txt"),text+"\r\n",Encoding.ASCII);}finally{CloseServiceHandle(manager);}}else await Apply(s,token);
-  Control("On");
+  if(State()=="NotInstalled"){
+   byte[] oldConfig=File.Exists(PathOf("config.txt"))?File.ReadAllBytes(PathOf("config.txt")):null;
+   await InstallServiceTransaction(()=>{
+    IntPtr manager=OpenSCManager(null,null,3);if(manager==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();
+    try{IntPtr handle=CreateService(manager,Service,"zapret 2 DPI bypass",0xF01FF,0x10,s.AutoStart?2u:3u,1,Quote(ServicePaths.Host)+" --engine-service "+Service,null,IntPtr.Zero,null,null,null);if(handle==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();CloseServiceHandle(handle);}
+    finally{CloseServiceHandle(manager);}return Task.CompletedTask;
+   },()=>{File.WriteAllText(PathOf("config.txt"),text+"\r\n",Encoding.ASCII);Control("On");return Task.CompletedTask;},async()=>{
+    try{var removed=await Run(Path.Combine(Environment.SystemDirectory,"sc.exe"),"delete "+Service,CancellationToken.None);if(removed.Exit!=0&&State()!="NotInstalled")throw new Exception("Не удалось удалить незапущенную службу после ошибки установки: "+removed.Output+removed.Error);}
+    finally{RestoreInstallConfig(PathOf("config.txt"),oldConfig);}
+   });
+  }else{await Apply(s,token);Control("On");}
  }
+ internal static async Task InstallServiceTransaction(Func<Task> create,Func<Task> start,Func<Task> rollback){
+  await create();
+  Exception startError=null;try{await start();}catch(Exception e){startError=e;}
+  if(startError==null)return;
+  try{await rollback();}catch(Exception rollbackError){throw new AggregateException("Запуск службы не удался, и откат не завершился.",startError,rollbackError);}
+  System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(startError).Throw();
+ }
+ internal static void RestoreInstallConfig(string path,byte[] backup){if(backup==null){if(File.Exists(path))File.Delete(path);}else File.WriteAllBytes(path,backup);}
  public static async Task Remove(CancellationToken token) {Guard();if(State()!="NotInstalled"){Control("Off");var r=await Run(Path.Combine(Environment.SystemDirectory,"sc.exe"),"delete "+Service,token);if(r.Exit!=0)throw new Exception(r.Output+r.Error);}if(Service=="zapret2")await Exclusions.Remove();}
  public static string Proxy() {using(var k=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings")){if(k==null||Convert.ToInt32(k.GetValue("ProxyEnable",0))!=1)return "";string p=(string)k.GetValue("ProxyServer","");Match m=Regex.Match(p,@"^(?:127\.0\.0\.1|localhost):(\d+)$");if(m.Success&&!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==int.Parse(m.Groups[1].Value)))return "";return p;}}
  public static string Context() {
