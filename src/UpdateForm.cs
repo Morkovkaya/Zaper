@@ -4,7 +4,10 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -17,6 +20,27 @@ public class UpdateForm:Form {
  readonly HttpClient client=new HttpClient {Timeout=TimeSpan.FromSeconds(30)};
  bool closed;
  const string Repo="Morkovkaya/Zaper";
+
+ public static string ExplainCheckFailure(Exception error){
+  if(error==null)return "Не удалось проверить GitHub. Повторите попытку позже.";
+  for(Exception current=error;current!=null;current=current.InnerException){
+   if(current is TaskCanceledException||current is TimeoutException)return "Истекло время ожидания ответа от GitHub. Проверьте подключение и повторите.";
+   var socket=current as SocketException;
+   if(socket!=null){
+    if(socket.SocketErrorCode==SocketError.HostNotFound||socket.SocketErrorCode==SocketError.NoData||socket.SocketErrorCode==SocketError.TryAgain)return "Не удалось разрешить DNS-имя GitHub. Проверьте DNS и настройки proxy.";
+    if(socket.SocketErrorCode==SocketError.TimedOut)return "Истекло время ожидания ответа от GitHub. Проверьте подключение и повторите.";
+    if(socket.SocketErrorCode==SocketError.ConnectionRefused||socket.SocketErrorCode==SocketError.NetworkDown||socket.SocketErrorCode==SocketError.NetworkUnreachable||socket.SocketErrorCode==SocketError.HostUnreachable)return "Не удалось установить сетевое соединение с GitHub. Проверьте интернет и настройки proxy.";
+   }
+   if(current is AuthenticationException)return "Не удалось установить защищённое TLS-соединение с GitHub. Проверьте дату и время Windows, proxy и сертификаты.";
+   var web=current as WebException;
+   if(web==null)continue;
+   if(web.Status==WebExceptionStatus.NameResolutionFailure||web.Status==WebExceptionStatus.ProxyNameResolutionFailure)return "Не удалось разрешить DNS-имя GitHub или proxy. Проверьте DNS и настройки proxy.";
+   if(web.Status==WebExceptionStatus.TrustFailure||web.Status==WebExceptionStatus.SecureChannelFailure)return "Не удалось установить защищённое TLS-соединение с GitHub. Проверьте дату и время Windows, proxy и сертификаты.";
+   if(web.Status==WebExceptionStatus.ConnectFailure||web.Status==WebExceptionStatus.SendFailure||web.Status==WebExceptionStatus.ReceiveFailure)return "Не удалось установить сетевое соединение с GitHub. Проверьте интернет и настройки proxy.";
+   if(web.Status==WebExceptionStatus.Timeout)return "Истекло время ожидания ответа от GitHub. Проверьте подключение и повторите.";
+  }
+  return "Не удалось проверить GitHub: "+(string.IsNullOrWhiteSpace(error.Message)?"неизвестная ошибка":error.Message);
+ }
 
  public UpdateForm(){
   Text="Обновление приложения";Size=new Size(850,580);StartPosition=FormStartPosition.CenterParent;Padding=new Padding(18);
@@ -33,7 +57,7 @@ public class UpdateForm:Form {
   var source=new LinkLabel {Name="sourceCode",Text="Исходный код на GitHub",Dock=DockStyle.Bottom,Height=28,LinkColor=UiTheme.Accent};source.LinkClicked+=(s,e)=>Process.Start(new ProcessStartInfo("https://github.com/"+Repo) {UseShellExecute=true});
   Controls.Add(details);Controls.Add(source);Controls.Add(top);UiTheme.Apply(this);
   details.Text="Текущая версия: "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nПроверьте последний релиз здесь. Скачивание сверяет SHA-256 и запускает установщик; ваши настройки сохраняются. Ручной выбор файла — в меню «Другие действия».\r\nОбновление движка проверяется отдельно в разделе «Обслуживание».\r\n\r\nMIT License · ivanmorkovka1-ux\r\nЛицензии сторонних компонентов находятся в папке licenses.";
-  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.28");
+  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.29");
   check.Click+=async(s,e)=>await Check();download.Click+=async(s,e)=>await Download();
   FormClosed+=(s,e)=>{closed=true;client.Dispose();};
  }
@@ -54,7 +78,7 @@ public class UpdateForm:Form {
     download.Enabled=System.Text.RegularExpressions.Regex.IsMatch(digest,@"^sha256:[0-9a-fA-F]{64}$");
     if(!download.Enabled)details.AppendText("\r\n\r\nАвтозагрузка недоступна: у Windows-установщика нет SHA-256 в метаданных GitHub. Используйте Releases в браузере.");
    }
-  }catch(Exception){if(!closed)details.Text="Не удалось проверить GitHub. Проверьте подключение или повторите позже.";}
+  }catch(Exception e){if(!closed)details.Text=ExplainCheckFailure(e);}
   finally{if(!closed)check.Enabled=true;}
  }
 

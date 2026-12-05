@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,7 @@ public static class Tests {
  static string Normalize(string text){return text.Replace("\r\n","\n").TrimEnd();}
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
+   UpdateErrorRegression(Check);
    await InstallTransactionRegression(Check);
    await IPSetUpdateRegression(Check);
    FlowsealAlt14Regression(Check);
@@ -63,6 +65,13 @@ public static class Tests {
    }finally{Core.Restore(snap);}Check(Core.State()==snap.State&&new[]{"manager-base.txt","config.txt","manager-settings.json"}.All(f=>File.ReadAllBytes(Core.PathOf(f)).SequenceEqual(File.ReadAllBytes(Path.Combine(snap.Directory,f)))),"all strategies tested; exact restoration of settings/config/service state");
    }
   }catch(Exception e){Check(false,e.ToString());}lines.Add("Failures: "+failures);File.WriteAllLines(report,lines,Encoding.UTF8);return failures==0?0:1;
+ }
+ static void UpdateErrorRegression(Action<bool,string> check){
+  string timeout=UpdateForm.ExplainCheckFailure(new TaskCanceledException());check(timeout.Contains("GitHub")&&timeout.Contains("ожидания"),"release check explains a GitHub timeout");
+  var dns=new HttpRequestException("request failed",new WebException("dns failed",WebExceptionStatus.NameResolutionFailure));string dnsText=UpdateForm.ExplainCheckFailure(dns);check(dnsText.Contains("DNS")&&dnsText.Contains("GitHub"),"release check identifies DNS resolution failures");
+  string socketDns=UpdateForm.ExplainCheckFailure(new HttpRequestException("request failed",new SocketException((int)SocketError.HostNotFound)));check(socketDns.Contains("DNS")&&socketDns.Contains("GitHub"),"release check identifies socket DNS failures");
+  string tls=UpdateForm.ExplainCheckFailure(new WebException("certificate rejected",WebExceptionStatus.TrustFailure));check(tls.Contains("TLS")&&tls.Contains("GitHub"),"release check identifies TLS certificate failures");
+  string authTls=UpdateForm.ExplainCheckFailure(new HttpRequestException("request failed",new System.Security.Authentication.AuthenticationException("handshake failed")));check(authTls.Contains("TLS")&&authTls.Contains("GitHub"),"release check identifies TLS handshake failures");
  }
  static async Task InstallTransactionRegression(Action<bool,string> check){
   var steps=new List<string>();
