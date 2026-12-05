@@ -30,8 +30,8 @@ jobs:
     outputs:
       preview_version: ${{ steps.preview.outputs.windows_version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || inputs.windows_ref || github.sha }}
           path: windows-source
@@ -52,12 +52,12 @@ jobs:
       - name: Verify application and installer
         shell: powershell
         run: ./scripts/test-windows.ps1 -SourceRoot windows-source
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: windows-evidence
           path: windows-source/build/evidence/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
           path: windows-source/dist/*.exe
@@ -69,10 +69,10 @@ jobs:
       preview_version: ${{ steps.preview.outputs.linux_version }}
       source_commit: ${{ steps.source.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || github.sha }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
         with:
           ref: ${{ github.sha }}
@@ -165,7 +165,7 @@ jobs:
         run: gh release download v3.8.1-linux.2 -R "$GITHUB_REPOSITORY" -p Zaper-3.8.1-linux.2-universal.tar.gz -D "$RUNNER_TEMP/legacy-382"
       - name: Upgrade from Tk frontend to native GTK frontend
         run: sudo /tmp/zapret2-ci/tests/upgrade.sh "$RUNNER_TEMP/legacy-382/Zaper-3.8.1-linux.2-universal.tar.gz" /tmp/zapret2-ci
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-universal
           path: dist/*-universal.tar.gz
@@ -181,12 +181,12 @@ jobs:
       group: publish-releases
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: windows-installer
           path: artifacts/windows
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: linux-universal
           path: artifacts/linux
@@ -211,12 +211,12 @@ jobs:
       group: publish-releases
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: windows-installer
           path: artifacts/windows
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: linux-universal
           path: artifacts/linux
