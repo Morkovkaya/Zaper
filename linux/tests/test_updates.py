@@ -10,6 +10,31 @@ import zaper_updates as updates
 
 
 class UpdatesTests(unittest.TestCase):
+    def test_release_channels_are_parsed_and_selected_independently(self):
+        def release(tag,channel):
+            prerelease=channel!='release'
+            return dict(tag_name=tag,draft=False,prerelease=prerelease,html_url='https://github.com/test',assets=[dict(name='Zaper-'+tag[1:]+'-universal.tar.gz',digest='sha256:'+'1'*64,id=1,size=1)])
+        releases=[
+            release('v3.8.30-linux.7','release'),
+            release('v3.8.31-linux.1-canary.2','canary'),
+            release('v3.8.31-linux.1-beta.1','beta'),
+        ]
+        self.assertEqual(updates.channel_from_tag(releases[0]['tag_name']),'release')
+        self.assertEqual(updates.channel_from_tag(releases[1]['tag_name']),'canary')
+        self.assertEqual(updates.channel_from_tag(releases[2]['tag_name']),'beta')
+        self.assertEqual(updates.select(releases,channel='release')['tag'],'v3.8.30-linux.7')
+        self.assertEqual(updates.select(releases,channel='canary')['tag'],'v3.8.31-linux.1-canary.2')
+        self.assertEqual(updates.select(releases,channel='beta')['tag'],'v3.8.31-linux.1-beta.1')
+        self.assertLess(updates.version_key('3.8.31-linux.1-canary.2'),updates.version_key('3.8.31-linux.1-beta.1'))
+        self.assertLess(updates.version_key('3.8.31-linux.1-canary.99'),updates.version_key('3.8.31-linux.1-beta.1'))
+        self.assertLess(updates.version_key('3.8.31-linux.1-beta.99'),updates.version_key('3.8.31-linux.1'))
+
+    def test_invalid_or_mismatched_release_channel_is_never_selected(self):
+        self.assertIsNone(updates.channel_from_tag('v3.8.31-linux.1-preview.1'))
+        self.assertIsNone(updates.channel_from_tag('v3.8.31-linux.1-canary'))
+        item=dict(tag_name='v3.8.31-linux.1-beta.1',draft=False,prerelease=False,html_url='https://github.com/test',assets=[])
+        with self.assertRaises(RuntimeError):updates.select([item],channel='beta')
+
     def test_select_linux_asset_ignores_newer_windows_and_unsigned_assets(self):
         def release(tag,name,digest='sha256:'+'1'*64):
             return dict(tag_name=tag,prerelease=False,html_url='https://github.com/test',assets=[dict(name=name,digest=digest,id=1,size=1)])

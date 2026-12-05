@@ -124,6 +124,12 @@ class PersistenceTests(unittest.TestCase):
             service.assert_not_called()
         self.assertFalse(launch.exists())
 
+    def test_release_channel_preference_persists_and_rejects_unknown_values(self):
+        prefs = preferences.Preferences(update_channel='beta')
+        preferences.save(prefs, self.root)
+        self.assertEqual(preferences.load(self.root).update_channel, 'beta')
+        with self.assertRaises(ValueError): preferences.Preferences(update_channel='nightly').validate()
+
     def test_launch_preferences_roll_back_autostart_if_save_fails(self):
         prefs = preferences.Preferences(panel_autostart=True)
         preferences.save(prefs, self.root)

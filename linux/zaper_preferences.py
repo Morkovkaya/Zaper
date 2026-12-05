@@ -10,10 +10,13 @@ class Preferences:
     start_in_tray: bool = False
     panel_autostart: bool = False
     notify_errors: bool = True
+    update_channel: str = 'release'
 
     def validate(self):
-        if any(type(x) is not bool for x in dataclasses.asdict(self).values()):
+        if any(type(getattr(self, key)) is not bool for key in ('start_in_tray', 'panel_autostart', 'notify_errors')):
             raise ValueError('Параметры запуска должны быть логическими')
+        if self.update_channel not in ('release', 'beta', 'canary'):
+            raise ValueError('Неизвестный канал обновлений')
         return self
 
 

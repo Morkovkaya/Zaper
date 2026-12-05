@@ -53,11 +53,12 @@ try:
     app.dialogs[0].destroy(); drain()
     window = app.launch_dialog(); drain(); window.destroy(); drain()
     token_window = app.update_dialog(); token_window.token.set('fixture-secret'); drain()
+    assert token_window.channel.get_active_id() == 'release'
     install_button = next(widget for widget in descendants(token_window) if isinstance(widget, Gtk.Button) and widget.get_label() == 'Установить обновление')
     with patch.object(app, 'run') as command:
         install_button.emit('clicked')
         assert command.call_args.args == (['app-install'], True)
-        assert json.loads(command.call_args.kwargs['payload']) == {'token':'fixture-secret'}
+        assert json.loads(command.call_args.kwargs['payload']) == {'token':'fixture-secret', 'channel':'release'}
     token_window.destroy(); drain()
     assert token_window.token.get() == ''
     app.history_dialog(); wait(lambda: not app.busy)

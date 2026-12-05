@@ -33,28 +33,40 @@ def request(url,token='',binary=False):
     return urllib.request.build_opener(handler,Redirect()).open(urllib.request.Request(url,headers=headers),timeout=30)
 
 
-def select(releases):
+CHANNEL_TAG = re.compile(r'v(\d+)\.(\d+)\.(\d+)-linux\.(\d+)(?:-(beta|canary)\.(\d+))?')
+CHANNELS = ('release', 'beta', 'canary')
+
+
+def channel_from_tag(tag):
+    match = CHANNEL_TAG.fullmatch(tag or '')
+    return (match.group(5) or 'release') if match else None
+
+
+def select(releases, channel='release'):
+    if channel not in CHANNELS: raise ValueError('Неизвестный канал обновлений')
     candidates=[]
     for release in releases:
-        if release.get('draft') or release.get('prerelease'): continue
-        match=re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)-linux\.(\d+)',release.get('tag_name',''))
-        if not match:continue
+        tag=release.get('tag_name','')
+        if release.get('draft') or channel_from_tag(tag)!=channel: continue
+        match=CHANNEL_TAG.fullmatch(tag)
+        if not match or bool(release.get('prerelease'))!=(channel!='release'):continue
         for asset in release.get('assets',[]):
-            if asset.get('name') == 'Zaper-'+release['tag_name'][1:]+'-universal.tar.gz' and re.fullmatch(r'sha256:[a-fA-F0-9]{64}',asset.get('digest') or ''):
-                candidates.append((tuple(map(int,match.groups())),dict(tag=release['tag_name'],prerelease=release['prerelease'],url=release['html_url'],name=asset['name'],id=asset['id'],sha256=asset['digest'][7:].lower(),size=asset['size'])))
+            if asset.get('name') == 'Zaper-'+tag[1:]+'-universal.tar.gz' and re.fullmatch(r'sha256:[a-fA-F0-9]{64}',asset.get('digest') or ''):
+                version=tuple(int(match.group(i) or 0) for i in range(1,5))+(int(match.group(6) or 0),)
+                candidates.append((version,dict(tag=tag,channel=channel,prerelease=release.get('prerelease',False),url=release['html_url'],name=asset['name'],id=asset['id'],sha256=asset['digest'][7:].lower(),size=asset['size'])))
     if not candidates: raise RuntimeError('Нет доступного Linux-релиза с SHA256; проверьте доступ к GitHub')
     return max(candidates,key=lambda item:item[0])[1]
 
 
-def check(token=''):
+def check(token='', channel='release'):
     with request(API+'/releases?per_page=100',token) as response:
         data=response.read(4*1024*1024+1)
         if len(data)>4*1024*1024: raise ValueError('Ответ GitHub слишком большой')
-    return select(json.loads(data))
+    return select(json.loads(data),channel)
 
 
-def download(directory,token='',release=None):
-    release=check(token) if release is None else release
+def download(directory,token='',release=None,channel='release'):
+    release=check(token,channel) if release is None else release
     if not 0<release['size']<=MAX_ARCHIVE: raise ValueError('Некорректный размер архива')
     directory=Path(directory).expanduser().resolve();directory.mkdir(parents=True,exist_ok=True)
     target=directory/release['name']
@@ -76,9 +88,10 @@ def download(directory,token='',release=None):
 
 
 def version_key(value):
-    match=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)-linux\.(\d+)',value)
+    match=CHANNEL_TAG.fullmatch('v'+value[1:] if value.startswith('v') else 'v'+value)
     if not match: raise ValueError('Некорректная версия Linux')
-    return tuple(map(int,match.groups()))
+    channel=match.group(5) or 'release'
+    return tuple(int(match.group(i) or 0) for i in range(1,5))+(2 if channel=='release' else 1 if channel=='beta' else 0,int(match.group(6) or 0))
 
 
 def extract(archive, directory, name):
@@ -110,11 +123,11 @@ def extract(archive, directory, name):
     return bundle
 
 
-def install(token=''):
+def install(token='',channel='release'):
     import subprocess
     from zaper_version import VERSION
     if os.geteuid()!=0: raise PermissionError('Установка обновления требует прав администратора')
-    release=check(token)
+    release=check(token,channel)
     if version_key(release['tag'])<=version_key(VERSION):
         return dict(updated=False,installed=VERSION,message='Уже установлена актуальная версия')
     # No user-supplied executable/archive paths cross the privilege boundary.

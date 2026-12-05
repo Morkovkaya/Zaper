@@ -10,16 +10,39 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace ZapretManager {
 public class UpdateForm:Form {
  readonly TextBox details=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill};
  readonly Button check=new Button {Text="Проверить релиз",AutoSize=true};
  readonly Button download=new Button {Text="Скачать проверенный установщик",AutoSize=true,Enabled=false};
+ readonly ComboBox channels=new ComboBox {Name="updateChannel",DropDownStyle=ComboBoxStyle.DropDownList,Width=170};
  Dictionary<string,object> asset;
+ Dictionary<string,object> release;
  readonly HttpClient client=new HttpClient {Timeout=TimeSpan.FromSeconds(30)};
  bool closed;
  const string Repo="Morkovkaya/Zaper";
+ static readonly System.Text.RegularExpressions.Regex ChannelTag=new System.Text.RegularExpressions.Regex(@"^v(\d+)\.(\d+)\.(\d+)(?:-(beta|canary)\.(\d+))?$",System.Text.RegularExpressions.RegexOptions.Compiled);
+
+ public static string ChannelOf(string tag){var match=ChannelTag.Match(tag??"");return !match.Success?null:(match.Groups[4].Success?match.Groups[4].Value:"release");}
+ static string LoadChannel(){try{using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Zaper")){string value=key==null?null:Convert.ToString(key.GetValue("UpdateChannel"));return value=="beta"||value=="canary"?value:"release";}}catch{return "release";}}
+ static void SaveChannel(string channel){using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Zaper")){if(key==null)throw new IOException("Не удалось сохранить настройки канала");key.SetValue("UpdateChannel",channel,RegistryValueKind.String);}}
+ public static Dictionary<string,object> SelectRelease(IEnumerable<Dictionary<string,object>> releases,string channel){
+  if(channel!="release"&&channel!="beta"&&channel!="canary")throw new ArgumentException("Неизвестный канал обновлений");
+  var candidates=new List<Tuple<long[],Dictionary<string,object>>>();
+  foreach(var item in releases??Enumerable.Empty<Dictionary<string,object>>()){
+   string tag=Convert.ToString(item.ContainsKey("tag_name")?item["tag_name"]:"");var match=ChannelTag.Match(tag);
+   if(!match.Success||ChannelOf(tag)!=channel||Convert.ToBoolean(item.ContainsKey("draft")?item["draft"]:false)||Convert.ToBoolean(item.ContainsKey("prerelease")?item["prerelease"]:false)!=(channel!="release"))continue;
+   var assets=item.ContainsKey("assets")?item["assets"] as object[]:null;if(assets==null)continue;
+   var installer=assets.Cast<Dictionary<string,object>>().FirstOrDefault(a=>Convert.ToString(a["name"])=="Zapret2Manager-Setup-"+tag.Substring(1)+"-x64.exe");if(installer==null)continue;
+   string digest=installer.ContainsKey("digest")?Convert.ToString(installer["digest"]):"";if(!System.Text.RegularExpressions.Regex.IsMatch(digest,@"^sha256:[0-9a-fA-F]{64}$"))continue;
+   long[] version=new long[5];for(int i=0;i<3;i++)version[i]=long.Parse(match.Groups[i+1].Value);version[3]=channel=="release"?2:channel=="beta"?1:0;version[4]=match.Groups[5].Success?long.Parse(match.Groups[5].Value):0;
+   candidates.Add(Tuple.Create(version,item));
+  }
+  if(candidates.Count==0)throw new InvalidOperationException("Для канала "+channel+" нет опубликованного установщика с SHA-256");
+  return candidates.OrderByDescending(c=>c.Item1,Comparer<long[]>.Create((a,b)=>{for(int i=0;i<a.Length;i++){int cmp=a[i].CompareTo(b[i]);if(cmp!=0)return cmp;}return 0;})).First().Item2;
+ }
 
  public static string ExplainCheckFailure(Exception error){
   if(error==null)return "Не удалось проверить GitHub. Повторите попытку позже.";
@@ -44,8 +67,12 @@ public class UpdateForm:Form {
 
  public UpdateForm(){
   Text="Обновление приложения";Size=new Size(850,580);StartPosition=FormStartPosition.CenterParent;Padding=new Padding(18);
-  var top=new FlowLayoutPanel {Dock=DockStyle.Top,Height=125};
+  var top=new FlowLayoutPanel {Dock=DockStyle.Top,Height=170};
   top.Controls.Add(new Label {Text="Публичный репозиторий: "+Repo+". Токен для проверки и скачивания релиза не нужен.",Width=790,Height=35});
+  channels.Items.AddRange(new object[]{"Release","Beta","Canary"});string savedChannel=LoadChannel();channels.SelectedIndex=savedChannel=="beta"?1:savedChannel=="canary"?2:0;
+  var channelLabel=new Label {Text="Канал обновлений:",AutoSize=true,Padding=new Padding(0,7,0,0)};top.Controls.Add(channelLabel);top.Controls.Add(channels);
+  top.Controls.Add(new Label {Name="channelWarning",Text="Beta и Canary могут содержать ошибки; Release остаётся стабильным каналом.",Width=790,Height=22});
+  channels.SelectedIndexChanged+=(s,e)=>{string selected=channels.SelectedIndex==1?"beta":channels.SelectedIndex==2?"canary":"release";try{SaveChannel(selected);asset=null;release=null;download.Enabled=false;details.Text="Канал выбран: "+selected+". Проверьте доступный релиз.";}catch(Exception error){details.Text="Не удалось сохранить канал: "+error.Message;}};
   top.Controls.Add(check);top.Controls.Add(download);
   var page=new Button {Text="Открыть Releases",AutoSize=true};
   page.Name="openReleases";page.Click+=(s,e)=>Process.Start(new ProcessStartInfo("https://github.com/"+Repo+"/releases") {UseShellExecute=true});
@@ -63,17 +90,22 @@ public class UpdateForm:Form {
  }
 
  async Task Check(){
-  check.Enabled=download.Enabled=false;asset=null;
+  check.Enabled=download.Enabled=false;asset=null;release=null;
   try{
-   using(var response=await client.GetAsync("https://api.github.com/repos/"+Repo+"/releases/latest")){
+   string channel=Convert.ToString(channels.SelectedIndex==1?"beta":channels.SelectedIndex==2?"canary":"release");
+   string endpoint="https://api.github.com/repos/"+Repo+(channel=="release"?"/releases/latest":"/releases?per_page=100");
+   using(var response=await client.GetAsync(endpoint)){
     if(closed)return;
     if((int)response.StatusCode==404){details.Text="Публичный релиз не найден. Откройте Releases в браузере.";return;}
     if(!response.IsSuccessStatusCode){details.Text="GitHub вернул HTTP "+(int)response.StatusCode+". Проверьте подключение или повторите позже.";return;}
-    var data=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(await response.Content.ReadAsStringAsync());
+    string responseText=await response.Content.ReadAsStringAsync();var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+    var data=channel=="release"?serializer.Deserialize<Dictionary<string,object>>(responseText):SelectRelease(((object[])serializer.DeserializeObject(responseText)).Cast<Dictionary<string,object>>(),channel);
     if(closed)return;
+    if(channel=="release")data=SelectRelease(new[]{data},channel);
+    release=data;
     string tag=Convert.ToString(data["tag_name"]);details.Text="Релиз: "+tag+"\r\n\r\n"+Convert.ToString(data["body"]);
     var assets=(object[])data["assets"];
-    asset=assets.Cast<Dictionary<string,object>>().FirstOrDefault(a=>Convert.ToString(a["name"]).StartsWith("Zapret2Manager-Setup-",StringComparison.Ordinal)&&Convert.ToString(a["name"]).EndsWith("-x64.exe",StringComparison.OrdinalIgnoreCase));
+    asset=assets.Cast<Dictionary<string,object>>().FirstOrDefault(a=>Convert.ToString(a["name"])=="Zapret2Manager-Setup-"+tag.Substring(1)+"-x64.exe");
     string digest=asset!=null&&asset.ContainsKey("digest")?Convert.ToString(asset["digest"]):"";
     download.Enabled=System.Text.RegularExpressions.Regex.IsMatch(digest,@"^sha256:[0-9a-fA-F]{64}$");
     if(!download.Enabled)details.AppendText("\r\n\r\nАвтозагрузка недоступна: у Windows-установщика нет SHA-256 в метаданных GitHub. Используйте Releases в браузере.");
