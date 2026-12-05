@@ -15,7 +15,7 @@ using Microsoft.Win32;
 
 namespace ZapretManager {
 public class Settings {
- public string Game="off", IPSet="none", DiscordFake="ACTIVE_DISCORD_UDP.bin", GameFake="ACTIVE_GAME_UDP.bin", StrategyId="current", StrategyName="Текущая рабочая";
+ public string Game="off", IPSet="none", DiscordFake="ACTIVE_DISCORD_UDP.bin", GameFake="ACTIVE_GAME_UDP.bin", StrategyId="current", StrategyName="Текущая рабочая", YouTubeWsMode="ws-disorder";
  public bool AutoCheck=false, AutoStart=true, YouTubeWs=false;
 }
 public class CommandResult { public int Exit; public string Output, Error; }
@@ -82,9 +82,13 @@ public static class Core {
    if(s.Game=="udp"||s.Game=="all") {text=text.Replace("--wf-udp-out=19294-19344,50000-50100","--wf-udp-out=443,1024-65535");text="--blob=game_udp:@"+Quote(PathOf("files\\"+s.GameFake))+"\r\n"+text;text+="\r\n--new\r\n--filter-udp=1024-65535 "+scope+" "+gameEx+" --out-range=-n4 --payload=all\r\n--lua-desync=fake:blob=quic_google:repeats=5\r\n--lua-desync=fake:blob=game_udp:repeats=5\r\n";}
   }
   if(s.YouTubeWs) {
-   // Optional TCP-only fallback for stalled Googlevideo streams; wssize can reduce throughput.
-   text="--ipcache-hostname=1\r\n"+text;
-   text+="\r\n--new\r\n--name=\"YouTube WS\"\r\n--filter-tcp=443 "+ex+"\r\n--hostlist-domains=googlevideo.com\r\n--payload=all\r\n--lua-desync=wssize:wsize=1:scale=1\r\n";
+   if(!new[]{"ws-disorder","ws-disorder2","ws-fake"}.Contains(s.YouTubeWsMode))throw new ArgumentException("Неизвестный режим YouTube WS");
+   text="--wf-tcp-empty=1\r\n--ipcache-hostname=1\r\n--lua-init=@"+Quote(PathOf("lua\\wssize-compensate.lua"))+" --lua-init=@"+Quote(PathOf("lua\\wssize-retry.lua"))+"\r\n"+text;
+   if(s.YouTubeWsMode=="ws-fake")text="--blob=gz:0x00000000\r\n"+text;
+   text+="\r\n--new\r\n--name=\"YouTube WS\"\r\n--filter-tcp=443 "+ex+"\r\n--hostlist-domains=googlevideo.com\r\n--payload=all\r\n--in-range=-s1\r\n--lua-desync=wssize_first_retry\r\n--lua-desync=wssize_compensate\r\n--in-range=x\r\n--lua-desync=wssize:wsize=1:scale=1\r\n--payload=tls_client_hello\r\n";
+   if(s.YouTubeWsMode=="ws-disorder2")text+="--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero\r\n";
+   if(s.YouTubeWsMode=="ws-fake")text+="--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5\r\n--lua-desync=multidisorder:pos=1,midsld:ip_id=zero\r\n";
+   text+="--new\r\n";
   }
   foreach(string part in new[]{"blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=8","pos=1:seqovl=664:seqovl_pattern=tls_max:tcp_ts_up","blob=quic_google:repeats=5","blob=game_udp:repeats=5"})text=text.Replace(part,part+":payload=all");
   return EnsureBlobs(text);

@@ -4,7 +4,7 @@ AppId={code:InstallerAppId}
 AppName=Zaper
 ; Keep installer recognition compatible with the 3.7/3.8 update dialogs.
 VersionInfoProductName=Zapret 2 Manager
-AppVersion=3.8.24
+AppVersion=3.8.25
 AppPublisher=Zapret 2 Manager Community
 DefaultDirName={commonappdata}\zapret2
 DisableDirPage=yes
@@ -21,7 +21,7 @@ ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=Zapret2Manager-Setup-3.8.24-x64
+OutputBaseFilename=Zapret2Manager-Setup-3.8.25-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -52,12 +52,6 @@ Source: "{#Payload}\http3\*"; DestDir: "{app}\http3"; Flags: ignoreversion recur
 Source: "{#Payload}\windivert.filter\*"; DestDir: "{app}\windivert.filter"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 Source: "{#Payload}\app\Zapret2Manager.exe"; DestName: "SetupRepair.exe"; Flags: dontcopy
 [InstallDelete]
-Type: files; Name: "{app}\app\FaceitPresetTests.cs"
-Type: files; Name: "{app}\files\faceit_legacy_udp.bin"
-Type: files; Name: "{app}\files\faceit-game-include.txt"
-Type: files; Name: "{app}\files\faceit-game-exclude.txt"
-Type: files; Name: "{app}\zapret2-faceit.ps1"
-Type: files; Name: "{app}\zapret2-faceit-worker.ps1"
 Type: files; Name: "{autodesktop}\Управление zapret 2.lnk"; Check: Not TestMode
 Type: files; Name: "{autodesktop}\zaper.lnk"; Tasks: desktopicon; Check: Not TestMode
 [Icons]

@@ -1,4 +1,4 @@
-Third-party components are sourced from the official releases. The only local source edit is removal of trailing whitespace from one blank line in `lua/zapret-obfs.lua`; behavior is unchanged. Their respective licenses apply.
+Third-party components are sourced from the official releases. The local source edits are removal of trailing whitespace from one blank line in `lua/zapret-obfs.lua` (behavior unchanged) and inclusion of the two YouTube WebSocket helpers listed below. Their respective licenses apply.
 
 zapret2 / winws2 1.0.8:
 https://github.com/bol-van/zapret2
@@ -24,6 +24,9 @@ https://github.com/ngtcp2/nghttp3
 
 Public domain / IP lists:
 https://github.com/Flowseal/zapret-discord-youtube
+`lua/wssize-compensate.lua` and `lua/wssize-retry.lua` are from Flowseal's 2.0.0 release:
+https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0/lua
+Copyright (c) 2024-2026 Flowseal; MIT License in `Flowseal-wssize-MIT.txt`.
 
 The application source code is included in the app directory. Build with
 the Windows .NET Framework C# compiler, references System.Windows.Forms,
