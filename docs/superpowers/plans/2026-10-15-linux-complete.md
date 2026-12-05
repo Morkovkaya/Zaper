@@ -16,8 +16,8 @@
 
 ### Task 1: Settings and network diagnostics
 Files: linux/zapret_manager.py, zaper_state.py, new zaper_network.py, tests/test_network.py.
-- [x] Add validated Discord/game fake selection, auto-check, separate FACEIT server exclusions; preserve Windows profile fields on import.
-- [x] Implement cancellable curl probes with semantic content validation, optional HTTP/3 capability detection, STUN transaction validation, FACEIT region/HTTPS/A2S challenge diagnostics.
+- [x] Add validated Discord/game fake selection and auto-check; preserve Windows profile fields on import.
+- [x] Implement cancellable curl probes with semantic content validation, optional HTTP/3 capability detection and STUN transaction validation.
 - [x] Test malformed STUN/A2S, semantic HTTPS failures, cancellation cleanup and all fake/strategy configurations with the real engine.
 
 ### Task 2: Auto-tune and recovery

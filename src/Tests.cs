@@ -32,11 +32,13 @@ public static class Tests {
    UdpTuningRegression(Check);
    await QuickUdpRegression(Check);
    Check(MainForm.ServiceActionText("Running")=="Выключить zapret"&&MainForm.ServiceActionText("Stopped")=="Включить zapret"&&MainForm.ServiceActionText("NotInstalled")=="Установить службу","home service action follows running, stopped and missing states");
-   var oldSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"GameUdpPreset\":\"flowseal-exp\",\"FaceitServerExclusions\":true}");
-   string migratedConfig=Core.Build(oldSettings);
-   Check(Normalize(migratedConfig)==Normalize(Core.Build(new Settings {Game="udp",IPSet="loaded"})),"legacy settings migrate to standard UDP without changing other profiles");
-   Check(!migratedConfig.ToLowerInvariant().Contains("faceit")&&!Core.Json.Serialize(oldSettings).Contains("GameUdpPreset"),"removed server profiles and fields cannot return through saved settings");
-   Check(typeof(Network).GetMethod("Faceit")==null&&typeof(Network).GetMethod("FaceitUdpPreset")==null,"removed server diagnostics and preset APIs are absent");
+   var unknownSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"FutureOption\":true}");
+   string migratedConfig=Core.Build(unknownSettings);
+   Check(Normalize(migratedConfig)==Normalize(Core.Build(new Settings {Game="udp",IPSet="loaded"})),"unknown settings are ignored without changing supported profiles");
+   Check(!Core.Json.Serialize(unknownSettings).Contains("FutureOption"),"unknown settings are not persisted");
+   var unavailableFake=Core.Json.Deserialize<Settings>("{\"GameFake\":\"missing-legacy-file.bin\"}");
+   Core.Build(unavailableFake);
+   Check(unavailableFake.GameFake=="ACTIVE_GAME_UDP.bin","unavailable custom UDP fake falls back to the standard game fake");
    foreach(string game in new[]{"off","udp","tcp","all"})foreach(string ip in new[]{"none","loaded","any"}){var s=Core.Read<Settings>(Core.PathOf("manager-settings.json"));s.Game=game;s.IPSet=ip;string text=Core.Build(s);await Core.Validate(text,token);Check(true,"winws2 accepts "+game+"/"+ip);if(reference!="")Check(Normalize(text)==Normalize(File.ReadAllText(Path.Combine(reference,game+"-"+ip+".txt"))),"configuration matches PowerShell "+game+"/"+ip);}
    foreach(var c in Network.Candidates()){string b=Network.TuneBase(original,c);await Core.Validate(Core.Build(settings,b),token);Check(true,"candidate dry-run "+c.Id);if(reference!="")Check(Normalize(b)==Normalize(File.ReadAllText(Path.Combine(reference,c.Id+".base"))),"strategy matches PowerShell "+c.Id);}
    var ordinary=Core.Load();ordinary.YouTubeWs=false;string ordinaryConfig=Core.Build(ordinary);Check(!ordinaryConfig.Contains("wssize")&&!ordinaryConfig.Contains("ipcache-hostname=1"),"YouTube WS is off by default and adds no packet-processing rules");var ws=Core.Load();ws.YouTubeWs=true;string wsConfig=Core.Build(ws);Check(wsConfig.Contains("--ipcache-hostname=1")&&wsConfig.Contains("--hostlist-domains=googlevideo.com")&&wsConfig.Contains("--lua-desync=wssize:wsize=1:scale=1"),"YouTube WS is isolated to cached Googlevideo TCP flows");await Core.Validate(wsConfig,token);Check(true,"winws2 accepts optional YouTube WS profile");

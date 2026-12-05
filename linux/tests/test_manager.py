@@ -12,15 +12,17 @@ import zapret_manager as manager
 
 
 class SettingsTests(unittest.TestCase):
-    def test_removed_server_settings_migrate_without_changing_user_exclusions(self):
+    def test_unknown_settings_are_ignored_without_changing_supported_values(self):
         value = {'game': 'udp', 'ipset': 'loaded', 'strategy': 'host-seq',
-                 'game_udp_preset': 'alt12-exp', 'faceit_servers': ['192.0.2.5'],
-                 'faceit_server_exclusions': True, 'excluded_ips': ['198.51.100.0/24']}
+                 'old_extension_option': True, 'excluded_ips': ['198.51.100.0/24']}
         settings = manager.settings_from_dict(value)
         self.assertEqual(settings.strategy, 'host-seq')
         self.assertEqual(settings.excluded_ips, ['198.51.100.0/24'])
-        self.assertNotIn('faceit_servers', dataclasses.asdict(settings))
-        self.assertNotIn('game_udp_preset', dataclasses.asdict(settings))
+        self.assertNotIn('old_extension_option', dataclasses.asdict(settings))
+
+    def test_unavailable_fake_uses_packaged_default(self):
+        settings = manager.settings_from_dict({'game_fake': 'missing-old-file.bin'})
+        self.assertEqual(settings.game_fake, 'ACTIVE_GAME_UDP.bin')
 
     def test_reject_bad_values(self):
         for fields in ({'game': 'bad'}, {'ipset': 'bad'}, {'strategy': 'bad'},

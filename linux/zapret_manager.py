@@ -69,12 +69,13 @@ class Settings:
 
 
 def settings_from_dict(value):
-    value = dict(value)
-    for key in ('game_udp_preset', 'faceit_servers', 'faceit_server_exclusions'):
-        value.pop(key, None)
+    fields = {field.name for field in dataclasses.fields(Settings)}
+    supported = {key: item for key, item in dict(value).items() if key in fields}
+    packaged_fakes = {path.name for path in (RUNTIME / 'files').glob('*.bin')}
     for key, fallback in (('game_fake', 'ACTIVE_GAME_UDP.bin'), ('discord_fake', 'ACTIVE_DISCORD_UDP.bin')):
-        if value.get(key) == 'faceit_legacy_udp.bin': value[key] = fallback
-    return Settings(**value).validate()
+        if supported.get(key, fallback) not in packaged_fakes:
+            supported[key] = fallback
+    return Settings(**supported).validate()
 
 
 def load_settings(path=None):

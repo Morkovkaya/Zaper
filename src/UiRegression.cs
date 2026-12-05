@@ -13,7 +13,7 @@ public static class UiRegression {
   Action<bool,string> check=(ok,name)=>{report.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};
   check(CurlCommand.Route(null).StartsWith("-q --noproxy \"*\"",StringComparison.Ordinal),"direct curl route ignores curlrc and all proxy settings");check(CurlCommand.Route("127.0.0.1:10809").StartsWith("-q --noproxy \"\" --proxy \"http://127.0.0.1:10809\"",StringComparison.Ordinal),"explicit proxy curl route ignores curlrc and uses selected proxy");check(Network.HttpArguments(null,"body","https://example.test/").StartsWith("-q --noproxy \"*\"",StringComparison.Ordinal),"HTTP strategy probe bypasses ambient proxy");check(Network.HttpArguments("127.0.0.1:10809","body","https://example.test/").StartsWith("-q --noproxy \"\" --proxy \"http://127.0.0.1:10809\"",StringComparison.Ordinal),"HTTP proxy probe uses only its explicit proxy");check(Network.QuicArguments().StartsWith("-q --noproxy \"*\"",StringComparison.Ordinal),"QUIC probe is direct and ignores curlrc proxy overrides");
   var form=new MainForm();form.Shown+=async(s,e)=>{try{
-   check(form.Text=="Zaper 3.8.22","short zaper window title");
+   check(form.Text=="Zaper 3.8.23","short zaper window title");
    string actualServiceState=Core.State();var visibleServiceActions=All(form).OfType<Button>().Where(b=>new[]{"Включить zapret","Выключить zapret","Установить службу"}.Contains(b.Text)&&b.Visible).ToArray();check(visibleServiceActions.Length==1&&visibleServiceActions[0].Text==MainForm.ServiceActionText(actualServiceState),"home exposes one state-aware service action ("+string.Join(",",visibleServiceActions.Select(b=>b.Text))+"; state="+actualServiceState+")");
    check(All(form).OfType<Button>().Any(b=>b.Text=="Профили подключения"),"quick profile access remains available");
    check(All(form).OfType<Button>().Any(b=>b.Text=="Проверить подключение"),"network diagnostics remain available");
@@ -26,7 +26,8 @@ public static class UiRegression {
    var strategyChoice=All(form).OfType<ComboBox>().FirstOrDefault(c=>c.Items.Contains("Fake TLS Auto (оригинальный)"));var savedStrategy=Network.Find(Core.Load().StrategyId);check(strategyChoice!=null&&strategyChoice.Items.Count==Network.Candidates().Length&&Network.Candidates().Any(c=>c.Id=="split-568-4pda"),"manual strategy selector lists all original zapret strategies");check(strategyChoice!=null&&savedStrategy!=null&&Equals(strategyChoice.SelectedItem,savedStrategy.Name),"saved strategy is selected in manual selector");
    form.SelectPage(3);check(All(form).OfType<Button>().Any(b=>b.Text=="Удалить службу"&&shownOnPage(b))&&!All(form).OfType<Button>().Any(b=>b.Text=="Установить службу"&&shownOnPage(b)),"service removal remains in maintenance while installation is available on home");
    check(!All(form).OfType<Button>().Any(b=>b.Text=="О приложении"),"duplicate About button is removed from Maintenance");
-   check(!All(form).OfType<Button>().Any(b=>b.Text.IndexOf("FACEIT",StringComparison.OrdinalIgnoreCase)>=0||b.Text=="График задержки"),"no removed server tools or separate graph launcher");
+   check(!All(form).OfType<Button>().Any(b=>b.Text=="График задержки"),"no separate graph launcher");
+   check(!All(form).OfType<Button>().Any(b=>b.Text.Contains("Сервер матча")||b.Text.Contains("Проверить матч")),"no dedicated match-server controls");
    check(All(form).OfType<LatencyPanel>().Count()==1,"graph embedded directly in diagnostics");
    check(await form.NetworkGraph.TestLocal(),"embedded diagnostics graph plots real loopback samples");
    check(await ParallelDownload(),"UI stays responsive while direct download cancels stalled proxy route");

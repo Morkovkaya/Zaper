@@ -66,10 +66,10 @@ public static class Core {
  }
  public static string Quote(string s) { if(s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))throw new ArgumentException("Недопустимое значение");return "\""+s+"\""; }
  public static string Build(Settings s,string baseText=null) {
-  if(s.GameFake=="faceit_legacy_udp.bin")s.GameFake="ACTIVE_GAME_UDP.bin";
-  if(s.DiscordFake=="faceit_legacy_udp.bin")s.DiscordFake="ACTIVE_DISCORD_UDP.bin";
   if(!new[]{"off","tcp","udp","all"}.Contains(s.Game) || !new[]{"none","loaded","any"}.Contains(s.IPSet))throw new ArgumentException("Неизвестный фильтр");
-  foreach(string fake in new[]{s.DiscordFake,s.GameFake}) if(Path.GetFileName(fake)!=fake || !File.Exists(PathOf("files\\"+fake)))throw new ArgumentException("Файл фейка отсутствует: "+fake);
+  if(Path.GetFileName(s.DiscordFake)!=s.DiscordFake || !File.Exists(PathOf("files\\"+s.DiscordFake)))s.DiscordFake="ACTIVE_DISCORD_UDP.bin";
+  if(Path.GetFileName(s.GameFake)!=s.GameFake || !File.Exists(PathOf("files\\"+s.GameFake)))s.GameFake="ACTIVE_GAME_UDP.bin";
+  foreach(string fake in new[]{s.DiscordFake,s.GameFake}) if(!File.Exists(PathOf("files\\"+fake)))throw new ArgumentException("Файл фейка отсутствует: "+fake);
   string text=baseText??File.ReadAllText(PathOf("manager-base.txt"));
   text=text.Replace("files\\ACTIVE_DISCORD_UDP.bin","files\\"+s.DiscordFake);
   foreach(string blob in new[]{"quic_google","discord_udp"})text=text.Replace("--lua-desync=fake:blob="+blob+":repeats=4","--lua-desync=fake:blob="+blob+":repeats=4:payload=all");
@@ -119,7 +119,7 @@ public static class Core {
   string full=Path.GetFullPath(snap.Directory);if(!full.StartsWith(Path.GetFullPath(PathOf("native-backups"))+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new Exception("Недопустимая резервная копия");
   if(State()!="NotInstalled")Control("Off");foreach(string f in new[]{"manager-base.txt","config.txt","manager-settings.json"})File.Copy(Path.Combine(full,f),PathOf(f),true);
   string restoredSettings=File.ReadAllText(PathOf("manager-settings.json"));
-  if(restoredSettings.Contains("\"GameUdpPreset\"")||restoredSettings.Contains("\"FaceitServerExclusions\"")){
+  if(restoredSettings.Contains("\"GameUdpPreset\"")){
    var migrated=Load();string rebuilt=Build(migrated);Validate(rebuilt,CancellationToken.None).GetAwaiter().GetResult();
    File.WriteAllText(PathOf("config.txt"),rebuilt+"\r\n",Encoding.ASCII);Write(PathOf("manager-settings.json"),migrated);
   }
