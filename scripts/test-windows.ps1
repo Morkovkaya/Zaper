@@ -29,7 +29,10 @@ function Run-App($exe, $arguments) {
     }
 }
 $app = Join-Path $payload 'app\Zapret2Manager.exe'
+$staleError = Join-Path $payload 'package-error.txt'
+'STALE ERROR FROM A PREVIOUS RUN' | Set-Content $staleError
 Run-App $app '--configure-package'
+if (Test-Path $staleError) { throw 'Successful package configuration left a stale package-error.txt' }
 # Keep every attempt: Cygwin initialization and the old process-enumeration
 # check can race on hosted runners. Other failures are never retried.
 function Run-Suite($suiteApp, $suiteSwitch, $report, $extraArgs = '') {
