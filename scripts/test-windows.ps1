@@ -5,6 +5,9 @@ $payload = Join-Path $root 'build\payload'
 $evidence = Join-Path $root 'build\evidence'
 New-Item -ItemType Directory $evidence -Force | Out-Null
 function Run-App($exe, $arguments) {
+    # Do not let diagnostics from a prior invocation be mistaken for this run.
+    $staleError = Join-Path $payload 'package-error.txt'
+    if (Test-Path $staleError) { Remove-Item -LiteralPath $staleError -Force }
     Write-Output "RUN: $arguments"
     $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
     if (!$p.WaitForExit(180000)) {
@@ -64,6 +67,10 @@ foreach ($report in @('self-test.txt', 'update-actions-test.txt', 'ui-test.txt',
     if ($text -match '(?m)^FAIL:' -or $text -notmatch 'PASS') { throw "Failed report: $report`n$text" }
 }
 Run-Suite $app '--test-convenience' "$evidence\convenience.txt" '--integration'
+foreach ($report in @('package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
+    $path = Join-Path $payload $report
+    if (Test-Path $path) { Remove-Item -LiteralPath $path -Force }
+}
 try { Run-App $app '--test-package-service' }
 finally {
     foreach ($report in @('package-error.txt', 'package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
