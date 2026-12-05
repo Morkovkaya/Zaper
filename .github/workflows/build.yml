@@ -10,18 +10,39 @@ on:
         required: false
         type: string
         default: ''
+      release_channel:
+        description: 'Preview release channel; verify only runs checks'
+        required: true
+        type: choice
+        options: [verify, canary, beta]
+        default: verify
+      release_ref:
+        description: 'Source ref for Canary; published Canary tag for Beta'
+        required: false
+        type: string
+        default: main
 permissions:
   contents: read
 jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 20
+    outputs:
+      preview_version: ${{ steps.preview.outputs.windows_version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.windows_ref || github.sha }}
+          ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || inputs.windows_ref || github.sha }}
           path: windows-source
+      - name: Prepare preview version
+        id: preview
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+        shell: pwsh
+        run: |
+          $result = & python scripts/channel_release.py prepare --root windows-source --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}'
+          if ($LASTEXITCODE -ne 0) { throw 'Preview version preparation failed' }
+          $result | Add-Content $env:GITHUB_OUTPUT
       - name: Install Inno Setup
         shell: powershell
         run: choco install innosetup --yes --no-progress
@@ -44,11 +65,34 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      preview_version: ${{ steps.preview.outputs.linux_version }}
+      source_commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || github.sha }}
+      - name: Validate Canary source for Beta
+        if: github.event_name == 'workflow_dispatch' && inputs.release_channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANARY_TAG: ${{ inputs.release_ref }}
+        run: python3 scripts/channel_release.py validate-canary --repo "$GITHUB_REPOSITORY" --tag "$CANARY_TAG"
+      - name: Prepare preview version
+        id: preview
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+        run: python3 scripts/channel_release.py prepare --root . --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}' >> "$GITHUB_OUTPUT"
       - name: Resolve release versions
         id: versions
-        run: python3 scripts/release.py metadata >> "$GITHUB_OUTPUT"
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          from linux.zaper_version import VERSION, BUNDLE_NAME
+          print(f'linux={VERSION}')
+          print(f'bundle={BUNDLE_NAME}')
+          PY
+      - name: Resolve source commit
+        id: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Release automation tests
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Package pinned universal runtime
@@ -118,6 +162,36 @@ jobs:
           name: linux-universal
           path: dist/*-universal.tar.gz
           if-no-files-found: error
+
+  publish-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-releases
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: artifacts/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-universal
+          path: artifacts/linux
+      - name: Publish tested preview artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/channel_release.py publish
+          --directory artifacts --repo "$GITHUB_REPOSITORY"
+          --commit '${{ needs.linux.outputs.source_commit }}'
+          --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}'
+          --windows-version '${{ needs.windows.outputs.preview_version }}'
+          --linux-version '${{ needs.linux.outputs.preview_version }}'
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

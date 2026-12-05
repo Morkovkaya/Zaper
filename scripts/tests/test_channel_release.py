@@ -1,0 +1,59 @@
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+spec=importlib.util.spec_from_file_location('channel_release',Path(__file__).resolve().parents[1]/'channel_release.py')
+channel=importlib.util.module_from_spec(spec);spec.loader.exec_module(channel)
+
+
+class ChannelReleaseTests(unittest.TestCase):
+    def test_prepare_marks_only_selected_channel_and_keeps_stable_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            for name in ('src/AssemblyInfo.cs','installer/setup.iss','linux/zaper_version.py'):
+                target=root/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(channel.Path(__file__).resolve().parents[2]/name,target)
+            result=channel.prepare(root,'canary',123)
+            self.assertEqual(result,dict(windows_version='3.8.30-canary.123',linux_version='3.8.1-linux.7-canary.123',linux_bundle='Zaper-3.8.1-linux.7-canary.123'))
+            setup=(root/'installer/setup.iss').read_text()
+            self.assertIn('AppVersion=3.8.30-canary.123',setup)
+            self.assertIn('OutputBaseFilename=Zapret2Manager-Setup-3.8.30-canary.123-x64',setup)
+            self.assertIn('AssemblyVersion("3.8.30.0")',(root/'src/AssemblyInfo.cs').read_text())
+            self.assertIn("VERSION = APP_VERSION + '-linux.7-canary.123'",(root/'linux/zaper_version.py').read_text())
+
+    def test_publish_requires_both_tested_artifacts_and_publishes_prereleases_only(self):
+        calls=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); names=('Zapret2Manager-Setup-3.8.30-beta.124-x64.exe','Zaper-3.8.1-linux.7-beta.124-universal.tar.gz')
+            files={}
+            for name in names:
+                path=root/name;path.write_bytes(name.encode());files[name]=path
+            def gh(*args):
+                calls.append(args)
+                if args[:2]==('release','view'):
+                    tag=args[2]
+                    name=names[0] if tag.startswith('v3.8.30-') else names[1]
+                    path=files[name]
+                    return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
+                return '[]' if args[0]=='api' else ''
+            result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh)
+            self.assertEqual(result,['v3.8.30-beta.124','v3.8.1-linux.7-beta.124'])
+            creates=[call for call in calls if call[:2]==('release','create')]
+            edits=[call for call in calls if call[:2]==('release','edit')]
+            self.assertEqual(len(creates),2)
+            self.assertTrue(all('--prerelease' in call and '--draft' in call for call in creates))
+            self.assertEqual([call[-1] for call in edits],['--latest=false','--latest=false'])
+            for name in names: self.assertTrue((root/('SHA256-'+name.split('Setup-')[-1].split('-x64')[0]+'.txt') if 'Setup-' in name else root/('SHA256-'+name.split('Zaper-')[1].split('-universal')[0]+'.txt')).exists())
+
+    def test_missing_preview_artifact_never_creates_a_release(self):
+        calls=[]
+        with tempfile.TemporaryDirectory() as temp:
+            def gh(*args):calls.append(args);return '[]'
+            with self.assertRaises(ValueError):channel.publish(temp,'owner/repo','commit','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
+        self.assertFalse(any(call[:2]==('release','create') for call in calls))
+
+
+if __name__=='__main__': unittest.main()
