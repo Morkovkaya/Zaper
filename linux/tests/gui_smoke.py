@@ -55,6 +55,8 @@ try:
     token_window = app.update_dialog(); token_window.token.set('fixture-secret'); drain()
     assert token_window.channel.get_active_id() == 'release'
     install_button = next(widget for widget in descendants(token_window) if isinstance(widget, Gtk.Button) and widget.get_label() == 'Установить обновление')
+    wait(lambda: not app.busy)
+    assert install_button.get_sensitive(), 'update install button should be enabled when no command is running'
     with patch.object(app, 'run') as command:
         install_button.emit('clicked')
         assert command.call_args.args == (['app-install'], True)
