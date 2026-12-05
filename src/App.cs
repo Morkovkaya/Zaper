@@ -34,14 +34,14 @@ static class Program {
   if(args.Length>0&&args[0]=="--self-test"){return Tests.Run(args.Skip(1).ToArray()).GetAwaiter().GetResult();}
   if(args.Contains("--ui-test")){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);return UiRegression.Run().GetAwaiter().GetResult();}
   bool preview=args.Contains("--preview");if(!preview&&!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)){Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location){UseShellExecute=true,Verb="runas",Arguments=string.Join(" ",args.Select(Core.Quote))});return 0;}
-  using(var mutex=new Mutex(false,@"Local\Zapret2NativeManager")){bool own=false;try{try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}if(!own){IntPtr window=FindWindow(null,"Zaper 3.8.11");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return 0;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new MainForm(preview,args.Contains("--tray")));}finally{if(own)mutex.ReleaseMutex();}}return 0;
+  using(var mutex=new Mutex(false,@"Local\Zapret2NativeManager")){bool own=false;try{try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}if(!own){IntPtr window=FindWindow(null,"Zaper 3.8.12");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return 0;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new MainForm(preview,args.Contains("--tray")));}finally{if(own)mutex.ReleaseMutex();}}return 0;
  }catch(Exception e){if(args.Any(a=>a=="--test-convenience"||a=="--test-save-exclusions"||a=="--check-runtime"||a=="--test-canonical-helper"||a=="--repair-check"||a=="--prepare-target"||a=="--engine-service"||a=="--exclusion-service"||a=="--prepare-package"||a=="--exclusion-worker"||a=="--configure-package"||a=="--uninstall-package"||a=="--test-package-service")){File.WriteAllText(Core.PathOf("package-error.txt"),e.ToString());return 1;}if(args.Contains("--self-test")){File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fatal-test.txt"),e.ToString());}else MessageBox.Show(e.Message,"Zaper — ошибка",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}}
 }
 public class MainForm:Form {
  FlowLayoutPanel panel=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(18)};Control uploadRow;
  readonly Label status=new Label(),context=new Label(),strategy=new Label();readonly TextBox log=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=145};readonly ProgressBar progress=new ProgressBar {Height=20};readonly ComboBox game=new ComboBox(),ips=new ComboBox(),discord=new ComboBox(),gameFake=new ComboBox();readonly ComboBox strategyChoice=new ComboBox();readonly CheckBox check=new CheckBox {Text="Проверять обновления при открытии"},youtubeWs=new CheckBox {Text="YouTube WS (может снизить скорость)"};readonly ToolTip tooltips=new ToolTip();readonly NumericUpDown rate=new NumericUpDown {Minimum=1,Maximum=100,Value=17,Width=65};readonly List<Control> changes=new List<Control>();readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer {Interval=1500};CancellationTokenSource cancellation;bool busy;bool preview;readonly bool startHidden;bool firstVisibility;public readonly LatencyPanel NetworkGraph=new LatencyPanel();
  public MainForm(bool previewMode=false,bool forceTray=false){
-  preview=previewMode;startHidden=forceTray||(!preview&&(!Program.UiTesting||Program.TestStartupPreferences)&&Convenience.Preferences().StartInTray);Text="Zaper 3.8.11";Size=new Size(1100,820);MinimumSize=new Size(960,700);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;BackColor=UiTheme.Background;ForeColor=UiTheme.Text;Font=new Font("Segoe UI",10);
+  preview=previewMode;startHidden=forceTray||(!preview&&(!Program.UiTesting||Program.TestStartupPreferences)&&Convenience.Preferences().StartInTray);Text="Zaper 3.8.12";Size=new Size(1100,820);MinimumSize=new Size(960,700);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;BackColor=UiTheme.Background;ForeColor=UiTheme.Text;Font=new Font("Segoe UI",10);
   var sidebar=new FlowLayoutPanel {Dock=DockStyle.Left,Width=205,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(18,26,18,18),BackColor=UiTheme.Surface};
   sidebar.Controls.Add(new Label {Text="Zaper",Name="brand",Width=165,Height=48});
   sidebar.Controls.Add(new Label {Text="Управление подключением",Width=165,Height=52,ForeColor=UiTheme.Muted});
@@ -82,6 +82,7 @@ public class MainForm:Form {
   Add(new Label {Text="Проверьте сеть, доступность сервисов и задержку соединения.",Height=38,ForeColor=UiTheme.Muted});
   Header("Сеть");
   Row(Button("Проверить подключение",NetworkTests));
+  var diagnosticsPage=panel;var troubleshooting=new FlowLayoutPanel {AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(0),Padding=new Padding(0),Visible=false};Button toolsToggle=null;toolsToggle=Button("Дополнительные инструменты  ▸",()=>{troubleshooting.Visible=!troubleshooting.Visible;toolsToggle.Text=troubleshooting.Visible?"Скрыть дополнительные инструменты  ▾":"Дополнительные инструменты  ▸";},false);Row(toolsToggle);diagnosticsPage.Controls.Add(troubleshooting);panel=troubleshooting;troubleshooting.SizeChanged+=(s,e)=>{foreach(Control c in troubleshooting.Controls)c.Width=Math.Max(350,troubleshooting.ClientSize.Width-24);};
   Header("Автоподбор стратегии");
   Add(new Label {Text="Подбор запускается на главной странице. Здесь доступны отмена и результаты.",Height=38,ForeColor=UiTheme.Muted});
   Row(Button("Отменить подбор",()=>{if(cancellation!=null){cancellation.Cancel();Log("Запрошена отмена. Дождитесь отката.");}},false),Button("Экспорт диагностики",ExportDiagnostics,false));
@@ -93,6 +94,7 @@ public class MainForm:Form {
   Header("Задержка сети");
   Add(new Label {Text="ICMP измеряет отклик узла, но не подтверждает доступ к сервису или игровой сессии.",Height=42,ForeColor=UiTheme.Muted});
   NetworkGraph.Height=330;Add(NetworkGraph);
+  panel=diagnosticsPage;
   page("Обслуживание");
   Header("Обновления");
   Row(Button("Обновить список IP",()=>Do(async tk=>Log(await Core.UpdateIPs(tk)))),Button("Hosts",()=>new HostsForm().Show(this),false));
