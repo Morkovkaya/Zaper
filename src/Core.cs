@@ -16,7 +16,7 @@ using Microsoft.Win32;
 namespace ZapretManager {
 public class Settings {
  public string Game="off", IPSet="none", DiscordFake="ACTIVE_DISCORD_UDP.bin", GameFake="ACTIVE_GAME_UDP.bin", StrategyId="current", StrategyName="Текущая рабочая";
- public bool AutoCheck=false, AutoStart=true;
+ public bool AutoCheck=false, AutoStart=true, YouTubeWs=false;
 }
 public class CommandResult { public int Exit; public string Output, Error; }
 public class Snapshot { public string Directory, State, ImagePath; public int Start; }
@@ -80,6 +80,11 @@ public static class Core {
    text+="\r\n--new\r\n--filter-tcp=80,443,8443 "+scope+" "+ex+" --out-range=-d10 --payload=tls_client_hello,http_req\r\n--lua-desync=fake:blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=4\r\n--lua-desync=multisplit:pos=1:seqovl=480:seqovl_pattern=stun2:tcp_ts_up\r\n--new\r\n--filter-udp=443 "+scope+" "+ex+" --payload=quic_initial --lua-desync=fake:blob=quic_google:repeats=11\r\n";
    if(s.Game=="tcp"||s.Game=="all") {text=text.Replace("--wf-tcp-out=80,443,2053,2083,2087,2096,8443","--wf-tcp-out=80,443,1024-65535");text+="\r\n--new\r\n--filter-tcp=1024-65535 "+scope+" "+ex+" --out-range=-n4 --payload=all\r\n--lua-desync=fake:blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=8\r\n--lua-desync=multisplit:pos=1:seqovl=664:seqovl_pattern=tls_max:tcp_ts_up\r\n";}
    if(s.Game=="udp"||s.Game=="all") {text=text.Replace("--wf-udp-out=19294-19344,50000-50100","--wf-udp-out=443,1024-65535");text="--blob=game_udp:@"+Quote(PathOf("files\\"+s.GameFake))+"\r\n"+text;text+="\r\n--new\r\n--filter-udp=1024-65535 "+scope+" "+gameEx+" --out-range=-n4 --payload=all\r\n--lua-desync=fake:blob=quic_google:repeats=5\r\n--lua-desync=fake:blob=game_udp:repeats=5\r\n";}
+  }
+  if(s.YouTubeWs) {
+   // Optional TCP-only fallback for stalled Googlevideo streams; wssize can reduce throughput.
+   text="--ipcache-hostname=1\r\n"+text;
+   text+="\r\n--new\r\n--name=\"YouTube WS\"\r\n--filter-tcp=443 "+ex+"\r\n--hostlist-domains=googlevideo.com\r\n--payload=all\r\n--lua-desync=wssize:wsize=1:scale=1\r\n";
   }
   foreach(string part in new[]{"blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=8","pos=1:seqovl=664:seqovl_pattern=tls_max:tcp_ts_up","blob=quic_google:repeats=5","blob=game_udp:repeats=5"})text=text.Replace(part,part+":payload=all");
   return EnsureBlobs(text);
