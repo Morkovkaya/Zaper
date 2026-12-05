@@ -423,7 +423,7 @@ class App:
         content.pack_start(channel, False, False, 0)
         def persist_channel(*_):
             try:
-                self.preferences = Preferences(self.preferences.start_in_tray, self.preferences.panel_autostart, self.preferences.notify_errors, channel.get())
+                self.preferences = Preferences(self.preferences.start_in_tray, self.preferences.panel_autostart, self.preferences.notify_errors, channel.get_active_id())
                 save_preferences(self.preferences)
             except Exception as exc: self.write('Не удалось сохранить канал обновлений: ' + str(exc))
         channel.connect('changed', persist_channel)
@@ -436,15 +436,15 @@ class App:
             if window in self.dialogs: details.set_text(data['tag'] + '; SHA256 ' + data['sha256'][:16] + '…')
         def download():
             directory = self.picker('Каталог для обновления', directory=True)
-            if directory: self.run(['app-download', '--directory', directory], payload=json.dumps({'token': token.get(), 'channel': channel.get()}), after=lambda output: self.result_dialog('Проверенный архив', output), quiet=True)
+            if directory: self.run(['app-download', '--directory', directory], payload=json.dumps({'token': token.get(), 'channel': channel.get_active_id()}), after=lambda output: self.result_dialog('Проверенный архив', output), quiet=True)
         def installed(output):
             data = json.loads(output)
             if window in self.dialogs: details.set_text(data['message'])
             self.result_dialog('Обновление Zaper', data['message'])
-        def install_update(): self.run(['app-install'], True, payload=json.dumps({'token': token.get(), 'channel': channel.get()}), after=installed, quiet=True)
+        def install_update(): self.run(['app-install'], True, payload=json.dumps({'token': token.get(), 'channel': channel.get_active_id()}), after=installed, quiet=True)
         window.install_update = install_update
         self.row(content, self.button('Установить обновление', install_update))
-        self.row(content, self.button('Проверить релиз', lambda: self.run(['app-updates'], payload=json.dumps({'token': token.get(), 'channel': channel.get()}), after=checked, quiet=True)), self.button('Скачать с SHA256', download), self.button('Открыть Releases', lambda: webbrowser.open('https://github.com/Morkovkaya/Zaper/releases'), managed=False))
+        self.row(content, self.button('Проверить релиз', lambda: self.run(['app-updates'], payload=json.dumps({'token': token.get(), 'channel': channel.get_active_id()}), after=checked, quiet=True)), self.button('Скачать с SHA256', download), self.button('Открыть Releases', lambda: webbrowser.open('https://github.com/Morkovkaya/Zaper/releases'), managed=False))
         window.show_all(); return window
 
     def launch_dialog(self):
