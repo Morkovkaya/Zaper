@@ -1,6 +1,6 @@
-# Zaper для Linux — 3.8.1-linux.5
+# Zaper для Linux — 3.8.1-linux.6
 
-Нативный Linux-порт: архив **Zaper-3.8.1-linux.5-universal.tar.gz** для x86_64 и ARM64/aarch64. Python CLI/GTK, официальный статический nfqws2 1.0.8, nftables. Сборка включает Lua-библиотеки и лицензии из того же официального выпуска.
+Нативный Linux-порт: архив **Zaper-3.8.1-linux.6-universal.tar.gz** для x86_64 и ARM64/aarch64. Python CLI/GTK, официальный статический nfqws2 1.0.8, nftables. Сборка включает Lua-библиотеки и лицензии из того же официального выпуска.
 
 ## Новое относительно Linux 3.6.3
 
@@ -153,12 +153,12 @@ Queue bypass сохраняет передачу при отсутствии д�
 
 ```sh
 python3 scripts/package-linux.py
-python3 -m unittest discover -s dist/Zaper-3.8.1-linux.5/tests -p 'test_*.py' -v
-dbus-run-session -- env GDK_BACKEND=x11 xvfb-run -a /usr/bin/python3 dist/Zaper-3.8.1-linux.5/tests/gui_smoke.py
-dbus-run-session -- scripts/test-wayland.sh dist/Zaper-3.8.1-linux.5 --tray
-ZAPER_TEST_SCALE=2 dbus-run-session -- scripts/test-wayland.sh dist/Zaper-3.8.1-linux.5 --tray --watcher-loss
-python3 scripts/test-arm64.py dist/Zaper-3.8.1-linux.5
-sudo unshare --net sh -c 'ip link set lo up; ZAPRET_ISOLATED_TEST=1 python3 dist/Zaper-3.8.1-linux.5/tests/integration.py'
+python3 -m unittest discover -s dist/Zaper-3.8.1-linux.6/tests -p 'test_*.py' -v
+dbus-run-session -- env GDK_BACKEND=x11 xvfb-run -a /usr/bin/python3 dist/Zaper-3.8.1-linux.6/tests/gui_smoke.py
+dbus-run-session -- scripts/test-wayland.sh dist/Zaper-3.8.1-linux.6 --tray
+ZAPER_TEST_SCALE=2 dbus-run-session -- scripts/test-wayland.sh dist/Zaper-3.8.1-linux.6 --tray --watcher-loss
+python3 scripts/test-arm64.py dist/Zaper-3.8.1-linux.6
+sudo unshare --net sh -c 'ip link set lo up; ZAPRET_ISOLATED_TEST=1 python3 dist/Zaper-3.8.1-linux.6/tests/integration.py'
 ```
 
 Тест установки/обновления выполняйте только в одноразовом контейнере/VM. GitHub Actions проверяет предыдущий архив Linux, strict umask, реальные пакеты и трей. ARM64 проверяется под QEMU; отдельная ARM-машина и полноценная загрузка systemd не моделируются. Контейнеры используют ядро хоста. Архив содержит лицензии, исходники движка, контрольные суммы и копию восстановления.
