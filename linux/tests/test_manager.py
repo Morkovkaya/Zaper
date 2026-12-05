@@ -52,7 +52,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_https_probe_classifies_content(self):
         responses = []
-        for status, body in ((200, b'ytInitialData'), (204, b''), (200, b'{"url":"wss://gateway.discord.gg"}'), (403, b'Forbidden')):
+        for status, body in ((200, b'ytInitialData'), (204, b''), (200, b'{"url":"wss://gateway.discord.gg"}')):
             response = unittest.mock.MagicMock()
             response.__enter__.return_value = response
             response.status = status
@@ -62,8 +62,8 @@ class SettingsTests(unittest.TestCase):
         opener.open.side_effect = responses
         with patch('urllib.request.build_opener', return_value=opener):
             result = manager.network_probes()
-        self.assertEqual([x['success'] for x in result['probes']], [True, True, True, False])
-        self.assertIn('Anti-Cheat', result['note'])
+        self.assertEqual([x['success'] for x in result['probes']], [True, True, True])
+        self.assertIn('voice and screen sharing are not verified', result['note'])
 
     def test_systemd_notified_only_explicitly(self):
         import socket

@@ -14,7 +14,15 @@ function Run-App($exe, $arguments) {
     }
     $p.Refresh()
     Write-Output "EXIT: $($p.ExitCode)"
-    if ($p.ExitCode -ne 0) { throw "Application failed ($($p.ExitCode)): $arguments" }
+    if ($p.ExitCode -ne 0) {
+        if ($arguments -match '--ui-test') {
+            foreach ($report in @('ui-test.txt', 'layout-test.txt', 'tray-test.txt')) {
+                $path = Join-Path $payload "app\tests\$report"
+                if (Test-Path $path) { Write-Output "--- $report ---"; Get-Content $path }
+            }
+        }
+        throw "Application failed ($($p.ExitCode)): $arguments"
+    }
 }
 $app = Join-Path $payload 'app\Zapret2Manager.exe'
 Run-App $app '--configure-package'
