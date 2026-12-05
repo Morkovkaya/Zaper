@@ -84,6 +84,7 @@ public static class Convenience {
  public static string Redact(string text){
   text=text.Replace(Core.Root,"[INSTALL]");text=Regex.Replace(text,@"(?i)[A-Z]:\\Users\\[^\\\s""<>]+","[USER]");
   text=Regex.Replace(text,@"(?im)(authorization\s*:\s*)[^\r\n]+","$1[REDACTED]");
+  text=Regex.Replace(text,@"(?i)([a-z][a-z0-9+.-]*://)[^/\s@]+@","$1[REDACTED]@");
   return Regex.Replace(text,@"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[""']?\s*[=:]\s*)(?:""[^""\r\n]*""|[^\s,;]+)","$1[REDACTED]");
  }
  public static void ExportDiagnostics(string file){
