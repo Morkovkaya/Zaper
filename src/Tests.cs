@@ -27,6 +27,7 @@ public static class Tests {
   try{
    await InstallTransactionRegression(Check);
    FlowsealAlt14Regression(Check);
+   FlowsealAlt4Regression(Check);
    Check(MainForm.ServiceActionText("Running")=="Выключить zapret"&&MainForm.ServiceActionText("Stopped")=="Включить zapret"&&MainForm.ServiceActionText("NotInstalled")=="Установить службу","home service action follows running, stopped and missing states");
    var oldSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"GameUdpPreset\":\"flowseal-exp\",\"FaceitServerExclusions\":true}");
    string migratedConfig=Core.Build(oldSettings);
@@ -73,7 +74,15 @@ public static class Tests {
   string tuned=Network.TuneBase(basis,candidate);
   check(tuned.Contains("tcp_ack=-66000")&&tuned.Contains("tcp_seq=-10000")&&tuned.Contains("sld+2,midsld+2,endhost-3"),"ALT14 applies the current sequence/acknowledgment and disorder parameters to TLS profiles");
  }
- public static int RunFlowsealAlt14Regression(string report){var results=new List<string>();int failures=0;FlowsealAlt14Regression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
+ static void FlowsealAlt4Regression(Action<bool,string> check){
+  var candidate=Network.Find("flowseal-2.0-fake-auto-alt4");
+  check(candidate!=null&&candidate.Name.Contains("ALT4"),"Flowseal 2.0 FAKE TLS AUTO ALT4 adaptation is available to manual selection and auto-tuning");
+  if(candidate==null)return;
+  string basis="--wf-tcp-out=443\r\n--new\r\n--filter-l7=tls\r\n--payload=tls_client_hello\r\n--lua-desync=old\r\n--new\r\n--filter-l7=tls\r\n--payload=tls_client_hello\r\n--lua-desync=old\r\n";
+  string tuned=Network.TuneBase(basis,candidate);
+  check(tuned.Contains("seqovl=600")&&tuned.Contains("pos=sld,sld+3,endhost-1")&&tuned.Contains("tcp_ack=-66000")&&tuned.Contains("seqovl_pattern=tls_google")&&tuned.Contains("--blob=zero4:0x00000000"),"ALT4 applies its split positions and ACK behavior using local inline/available TLS blobs");
+ }
+ public static int RunFlowsealStrategyRegression(string report){var results=new List<string>();int failures=0;Action<bool,string> check=(ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};FlowsealAlt14Regression(check);FlowsealAlt4Regression(check);results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  public static async Task<int> RunInstallTransactionTest(string report){var results=new List<string>();int failures=0;await InstallTransactionRegression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  static async Task Integration(CancellationToken token){var snap=Core.Backup();try{Core.Guard();Core.Control("Off");Check(Core.State()=="Stopped","native stop service");Core.Service="zapret2-native-test";try{await Core.Install(token);Check(Core.State()=="Running","native SCM create/start test service");Core.Control("Restart");Check(Core.State()=="Running","native service restart");await Core.Remove(token);Check(Core.State()=="NotInstalled","native test service remove");}finally{if(Core.State()!="NotInstalled")Core.Remove(token).GetAwaiter().GetResult();Core.Service="zapret2";}}finally{Core.Service="zapret2";Core.Restore(snap);}Check(Core.State()==snap.State,"original service restored after install/remove tests");
   using(var cts=new CancellationTokenSource()){bool cancelled=false;try{await Network.Tune(cts.Token,(p,m)=>cts.CancelAfter(100));}catch(OperationCanceledException){cancelled=true;}Check(cancelled,"autotuner cancellation completes without mutex ownership error");}Check(!File.Exists(Core.PathOf("autotune-pending.json"))&&Core.State()==snap.State&&new[]{"manager-base.txt","config.txt","manager-settings.json"}.All(f=>File.ReadAllBytes(Core.PathOf(f)).SequenceEqual(File.ReadAllBytes(Path.Combine(snap.Directory,f)))),"autotuner cancellation restores exact configuration/state");Check(!Core.Context().Contains("Radmin"),"unused Radmin adapter is not reported as Internet VPN");
