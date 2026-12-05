@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +12,30 @@ using System.Diagnostics;
 using System.Security.Principal;
 using Microsoft.Win32;
 namespace ZapretManager {
-public class UiPreferences {public bool StartInTray,PanelAutoStart;public bool NotifyErrors=true;}
+public class UiPreferences {public bool StartInTray,PanelAutoStart;public bool NotifyErrors=true,WindowMaximized;public int WindowX,WindowY,WindowWidth,WindowHeight;}
+public static class WindowPlacement {
+ public static UiPreferences Preserve(UiPreferences updated,UiPreferences stored){
+  if(updated==null)updated=new UiPreferences();if(stored==null)stored=new UiPreferences();
+  if(updated.WindowWidth<960||updated.WindowHeight<700){updated.WindowX=stored.WindowX;updated.WindowY=stored.WindowY;updated.WindowWidth=stored.WindowWidth;updated.WindowHeight=stored.WindowHeight;updated.WindowMaximized=stored.WindowMaximized;}
+  return updated;
+ }
+ public static UiPreferences Capture(UiPreferences preferences,Rectangle normalBounds,bool maximized){
+  if(preferences==null)preferences=new UiPreferences();
+  if(normalBounds.Width>0&&normalBounds.Height>0){preferences.WindowX=normalBounds.X;preferences.WindowY=normalBounds.Y;preferences.WindowWidth=normalBounds.Width;preferences.WindowHeight=normalBounds.Height;}
+  preferences.WindowMaximized=maximized;return preferences;
+ }
+ public static Rectangle Restore(Rectangle saved,Rectangle fallback,Rectangle[] workAreas,Size minimum){
+  if(saved.Width<minimum.Width||saved.Height<minimum.Height)return fallback;
+  if(workAreas==null||workAreas.Length==0)return fallback;
+  Rectangle selected=Rectangle.Empty;long best=0;int minVisibleWidth=Math.Min(160,Math.Max(1,minimum.Width/4)),minVisibleHeight=Math.Min(96,Math.Max(1,minimum.Height/4));
+  foreach(var area in workAreas){var overlap=Rectangle.Intersect(saved,area);long visible=(long)overlap.Width*overlap.Height;if(overlap.Width>=minVisibleWidth&&overlap.Height>=minVisibleHeight&&visible>best){best=visible;selected=area;}}
+  if(selected.IsEmpty){selected=workAreas[0];saved.Width=Math.Min(saved.Width,Math.Max(minimum.Width,selected.Width));saved.Height=Math.Min(saved.Height,Math.Max(minimum.Height,selected.Height));saved.X=selected.Left+(selected.Width-saved.Width)/2;saved.Y=selected.Top+(selected.Height-saved.Height)/2;return saved;}
+  saved.Width=Math.Min(saved.Width,Math.Max(minimum.Width,selected.Width));saved.Height=Math.Min(saved.Height,Math.Max(minimum.Height,selected.Height));
+  saved.X=selected.Width>=saved.Width?Math.Max(selected.Left,Math.Min(saved.X,selected.Right-saved.Width)):selected.Left;
+  saved.Y=selected.Height>=saved.Height?Math.Max(selected.Top,Math.Min(saved.Y,selected.Bottom-saved.Height)):selected.Top;
+  return saved;
+ }
+}
 public class SavedProfile {public string Name;public Settings Settings;public string[] Applications;public bool ExclusionsEnabled;}
 public static class Convenience {
  public static string LaunchTaskName="Zapret2Manager-"+WindowsIdentity.GetCurrent().User.Value;
@@ -22,12 +46,14 @@ public static class Convenience {
   catch{try{SavePreferences(oldPreferences);}catch{}if(originalStart.HasValue)try{Core.ConfigureService(Core.Service,start:originalStart.Value);}catch{}throw;}
  }
  public static UiPreferences Preferences(){try{return File.Exists(Core.PathOf("ui-preferences.json"))?Core.Read<UiPreferences>(Core.PathOf("ui-preferences.json")):new UiPreferences();}catch{return new UiPreferences();}}
+ public static void SaveUiPreferences(UiPreferences p){Core.Write(Core.PathOf("ui-preferences.json"),p);}
  public static void SavePreferences(UiPreferences p){
+  p=WindowPlacement.Preserve(p,Preferences());
   string name=LaunchTaskName;
   Type type=Type.GetTypeFromProgID("Schedule.Service");dynamic scheduler=Activator.CreateInstance(type);scheduler.Connect();dynamic folder=scheduler.GetFolder("\\");
   if(p.PanelAutoStart){dynamic task=scheduler.NewTask(0);task.RegistrationInfo.Description="Панель Zaper в системном трее";task.Principal.UserId=WindowsIdentity.GetCurrent().Name;task.Principal.LogonType=3;task.Principal.RunLevel=1;task.Settings.Enabled=true;task.Settings.DisallowStartIfOnBatteries=false;task.Settings.StopIfGoingOnBatteries=false;task.Settings.ExecutionTimeLimit="PT0S";dynamic trigger=task.Triggers.Create(9);trigger.UserId=WindowsIdentity.GetCurrent().Name;dynamic action=task.Actions.Create(0);action.Path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Zapret2Manager.exe");action.Arguments="--tray";action.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;folder.RegisterTaskDefinition(name,task,6,WindowsIdentity.GetCurrent().Name,null,3,null);}
   else{try{folder.GetTask(name);folder.DeleteTask(name,0);}catch(FileNotFoundException){}catch(System.Runtime.InteropServices.COMException e){if(e.ErrorCode!=unchecked((int)0x80070002))throw;}}
-  Core.Write(Core.PathOf("ui-preferences.json"),p);
+  SaveUiPreferences(p);
  }
  public static async Task<string> Repair(CancellationToken token){
   Core.Guard();var backup=File.Exists(Core.PathOf("config.txt"))&&File.Exists(Core.PathOf("manager-base.txt"))?Core.Backup():null;

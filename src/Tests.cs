@@ -27,6 +27,7 @@ public static class Tests {
  static string Normalize(string text){return text.Replace("\r\n","\n").TrimEnd();}
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
+   WindowPlacementRegression(Check);
    UpdateErrorRegression(Check);
    await InstallTransactionRegression(Check);
    await IPSetUpdateRegression(Check);
@@ -65,6 +66,16 @@ public static class Tests {
    }finally{Core.Restore(snap);}Check(Core.State()==snap.State&&new[]{"manager-base.txt","config.txt","manager-settings.json"}.All(f=>File.ReadAllBytes(Core.PathOf(f)).SequenceEqual(File.ReadAllBytes(Path.Combine(snap.Directory,f)))),"all strategies tested; exact restoration of settings/config/service state");
    }
   }catch(Exception e){Check(false,e.ToString());}lines.Add("Failures: "+failures);File.WriteAllLines(report,lines,Encoding.UTF8);return failures==0?0:1;
+ }
+ static void WindowPlacementRegression(Action<bool,string> check){
+  var primary=new Rectangle(0,0,1920,1080);var secondary=new Rectangle(1920,0,1280,1024);var saved=new Rectangle(2050,90,1100,820);var fallback=new Rectangle(410,130,1100,820);
+  check(WindowPlacement.Restore(saved,fallback,new[]{primary,secondary},new Size(960,700))==saved,"window geometry restores on a connected secondary monitor");
+  var offscreen=new Rectangle(-3000,-1800,1100,820);var returned=WindowPlacement.Restore(offscreen,fallback,new[]{primary,secondary},new Size(960,700));check(returned.Left>=primary.Left&&returned.Top>=primary.Top&&returned.Right<=primary.Right&&returned.Bottom<=primary.Bottom,"off-screen window returns fully into the primary work area");
+  var invalid=WindowPlacement.Restore(new Rectangle(0,0,320,200),fallback,new[]{primary},new Size(960,700));check(invalid==fallback,"invalid saved window size uses the default bounds");
+  var prefs=Core.Json.Deserialize<UiPreferences>(Core.Json.Serialize(new UiPreferences {WindowX=saved.X,WindowY=saved.Y,WindowWidth=saved.Width,WindowHeight=saved.Height,WindowMaximized=true}));check(prefs.WindowX==saved.X&&prefs.WindowY==saved.Y&&prefs.WindowWidth==saved.Width&&prefs.WindowHeight==saved.Height&&prefs.WindowMaximized,"window placement and maximized state persist in UI preferences");
+  var captured=WindowPlacement.Capture(new UiPreferences(),saved,false);bool normalStateSaved=!captured.WindowMaximized;var maximized=WindowPlacement.Capture(captured,Rectangle.Empty,true);check(captured.WindowX==saved.X&&captured.WindowY==saved.Y&&captured.WindowWidth==saved.Width&&captured.WindowHeight==saved.Height&&normalStateSaved&&maximized.WindowMaximized&&maximized.WindowWidth==saved.Width,"normal bounds are saved and maximized state preserves them");
+  var updated=WindowPlacement.Preserve(new UiPreferences {StartInTray=true},new UiPreferences {WindowX=saved.X,WindowY=saved.Y,WindowWidth=saved.Width,WindowHeight=saved.Height,WindowMaximized=true});check(updated.StartInTray&&updated.WindowX==saved.X&&updated.WindowY==saved.Y&&updated.WindowWidth==saved.Width&&updated.WindowHeight==saved.Height&&updated.WindowMaximized,"launch preference updates preserve saved window geometry");
+  var oldPreferences=Core.Json.Deserialize<UiPreferences>("{\"StartInTray\":true}");check(oldPreferences.StartInTray&&oldPreferences.WindowWidth==0&&!oldPreferences.WindowMaximized,"existing tray preferences remain valid without window geometry");
  }
  static void UpdateErrorRegression(Action<bool,string> check){
   string timeout=UpdateForm.ExplainCheckFailure(new TaskCanceledException());check(timeout.Contains("GitHub")&&timeout.Contains("ожидания"),"release check explains a GitHub timeout");
