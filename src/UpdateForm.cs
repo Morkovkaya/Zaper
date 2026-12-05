@@ -29,7 +29,7 @@ public class UpdateForm:Form {
   local.Click+=(s,e)=>{using(var picker=new OpenFileDialog {Filter="Установщик Zapret 2 (*.exe)|*.exe"})if(picker.ShowDialog(this)==DialogResult.OK)Install(picker.FileName);};top.Controls.Add(local);
   Controls.Add(details);Controls.Add(top);UiTheme.Apply(this);
   details.Text="Текущая версия: "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nЗапуск установщика сохраняет настройки. Новую версию можно скачать через GitHub в браузере и выбрать здесь.\r\nСторонние обновления движка проверяются отдельной кнопкой главного окна.";
-  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.15");
+  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.16");
   check.Click+=async(s,e)=>await Check();download.Click+=async(s,e)=>await Download();
   FormClosed+=(s,e)=>{closed=true;client.Dispose();};
  }

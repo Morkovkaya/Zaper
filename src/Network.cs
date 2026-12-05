@@ -46,6 +46,7 @@ public static class Network {
  public static async Task<Measurement> MeasureQuick(CancellationToken token){var m=new Measurement();m.Samples.AddRange(await Task.WhenAll(Http("YouTube","https://www.youtube.com/","youtube",true,token),Http("YouTube images","https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg","jpeg",true,token),Http("Discord Gateway","https://discord.com/api/v10/gateway","gateway",true,token),Http("Discord CDN (TLS)","https://cdn.discordapp.com/","cdn",false,token)));return m;}
  public static Candidate[] Candidates() {return new[]{
   new Candidate {Id="fake-zero-split",Name="Fake + zero fake split",Lua=new[]{"--lua-desync=fake:blob=tls_google:tcp_ts=-600000:tcp_ts_up:repeats=6","--lua-desync=fakedsplit:pos=1:pattern=0x00:tcp_ts=-600000:tcp_ts_up"}},
+  new Candidate {Id="flowseal-2.0-alt14",Name="ALT14: TCP sequence + disorder",Lua=new[]{"--lua-desync=fake:blob=tls_google:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=6","--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero"}},
   new Candidate {Id="host-mid-md5",Name="HostFakeSplit midhost MD5",Lua=new[]{"--lua-desync=hostfakesplit:host=www.google.com:midhost=midsld:tcp_md5"}},
   new Candidate {Id="host-mid-ts",Name="HostFakeSplit midhost TS",Lua=new[]{"--lua-desync=hostfakesplit:host=www.google.com:midhost=midsld:tcp_ts=-600000:tcp_ts_up"}},
   new Candidate {Id="fake-disorder-2",Name="Fake MD5 + split 2",Lua=new[]{"--lua-desync=fake:blob=fake_default_tls:tcp_md5:repeats=6","--lua-desync=multidisorder:pos=2,midsld"}},
