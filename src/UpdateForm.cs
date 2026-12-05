@@ -24,13 +24,16 @@ public class UpdateForm:Form {
   top.Controls.Add(new Label {Text="Публичный репозиторий: "+Repo+". Токен для проверки и скачивания релиза не нужен.",Width=790,Height=35});
   top.Controls.Add(check);top.Controls.Add(download);
   var page=new Button {Text="Открыть Releases",AutoSize=true};
-  page.Click+=(s,e)=>Process.Start(new ProcessStartInfo("https://github.com/"+Repo+"/releases") {UseShellExecute=true});top.Controls.Add(page);
-  var local=new Button {Text="Установить скачанный файл…",AutoSize=true};
-  local.Click+=(s,e)=>{using(var picker=new OpenFileDialog {Filter="Установщик Zapret 2 (*.exe)|*.exe"})if(picker.ShowDialog(this)==DialogResult.OK)Install(picker.FileName);};top.Controls.Add(local);
+  page.Name="openReleases";page.Click+=(s,e)=>Process.Start(new ProcessStartInfo("https://github.com/"+Repo+"/releases") {UseShellExecute=true});
+  var local=new Button {Name="installLocal",Text="Установить скачанный файл…",AutoSize=true};
+  local.Click+=(s,e)=>{using(var picker=new OpenFileDialog {Filter="Установщик Zapret 2 (*.exe)|*.exe"})if(picker.ShowDialog(this)==DialogResult.OK)Install(picker.FileName);};
+  var other=new Button {Name="otherActions",Text="Другие действия ▾",AutoSize=true,AccessibleDescription="Открыть страницу релизов или выбрать скачанный установщик"};
+  var otherMenu=new ContextMenuStrip();otherMenu.Items.Add(new ToolStripMenuItem("Открыть Releases") {Name="openReleases",Tag=page});otherMenu.Items.Add(new ToolStripMenuItem("Установить скачанный файл…") {Name="installLocal",Tag=local});
+  otherMenu.ItemClicked+=(s,e)=>{var action=e.ClickedItem.Tag as Button;if(action!=null)action.PerformClick();};other.ContextMenuStrip=otherMenu;other.Click+=(s,e)=>otherMenu.Show(other,new Point(0,other.Height));top.Controls.Add(other);
   var source=new LinkLabel {Name="sourceCode",Text="Исходный код на GitHub",Dock=DockStyle.Bottom,Height=28,LinkColor=UiTheme.Accent};source.LinkClicked+=(s,e)=>Process.Start(new ProcessStartInfo("https://github.com/"+Repo) {UseShellExecute=true});
   Controls.Add(details);Controls.Add(source);Controls.Add(top);UiTheme.Apply(this);
   details.Text="Текущая версия: "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nЗапуск установщика сохраняет настройки. Новую версию можно скачать через GitHub в браузере и выбрать здесь.\r\nСторонние обновления движка проверяются отдельной кнопкой главного окна.\r\n\r\nMIT License · ivanmorkovka1-ux\r\nЛицензии сторонних компонентов находятся в папке licenses.";
-  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.20");
+  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.21");
   check.Click+=async(s,e)=>await Check();download.Click+=async(s,e)=>await Download();
   FormClosed+=(s,e)=>{closed=true;client.Dispose();};
  }
