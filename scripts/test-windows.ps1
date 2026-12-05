@@ -15,6 +15,10 @@ function Run-App($exe, $arguments) {
     $p.Refresh()
     Write-Output "EXIT: $($p.ExitCode)"
     if ($p.ExitCode -ne 0) {
+        foreach ($report in @('package-error.txt', 'package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
+            $path = Join-Path $payload $report
+            if (Test-Path $path) { Write-Output "--- $report ---"; Get-Content $path -Tail 100 }
+        }
         if ($arguments -match '--ui-test') {
             foreach ($report in @('ui-test.txt', 'layout-test.txt', 'tray-test.txt')) {
                 $path = Join-Path $payload "app\tests\$report"
@@ -57,8 +61,13 @@ foreach ($report in @('self-test.txt', 'update-actions-test.txt', 'ui-test.txt',
     if ($text -match '(?m)^FAIL:' -or $text -notmatch 'PASS') { throw "Failed report: $report`n$text" }
 }
 Run-Suite $app '--test-convenience' "$evidence\convenience.txt" '--integration'
-Run-App $app '--test-package-service'
-Copy-Item "$payload\package-service-test.txt" $evidence
+try { Run-App $app '--test-package-service' }
+finally {
+    foreach ($report in @('package-error.txt', 'package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
+        $path = Join-Path $payload $report
+        if (Test-Path $path) { Copy-Item $path (Join-Path $evidence $report) -Force }
+    }
+}
 $target = Join-Path $env:RUNNER_TEMP 'zapret2-installer-test'
 $installer = (Get-ChildItem "$root\dist\Zapret2Manager-Setup-*-x64.exe" | Select-Object -First 1).FullName
 $p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TESTMODE=1 /DIR=`"$target`" /LOG=`"$evidence\install.log`"" -Wait -PassThru

@@ -28,6 +28,7 @@ public static class Tests {
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
    WindowPlacementRegression(Check);
+  PackageServiceDiagnosticRegression(Check);
    UpdateErrorRegression(Check);
    await InstallTransactionRegression(Check);
    await IPSetUpdateRegression(Check);
@@ -77,6 +78,7 @@ public static class Tests {
   var updated=WindowPlacement.Preserve(new UiPreferences {StartInTray=true},new UiPreferences {WindowX=saved.X,WindowY=saved.Y,WindowWidth=saved.Width,WindowHeight=saved.Height,WindowMaximized=true});check(updated.StartInTray&&updated.WindowX==saved.X&&updated.WindowY==saved.Y&&updated.WindowWidth==saved.Width&&updated.WindowHeight==saved.Height&&updated.WindowMaximized,"launch preference updates preserve saved window geometry");
   var oldPreferences=Core.Json.Deserialize<UiPreferences>("{\"StartInTray\":true}");check(oldPreferences.StartInTray&&oldPreferences.WindowWidth==0&&!oldPreferences.WindowMaximized,"existing tray preferences remain valid without window geometry");
  }
+ static void PackageServiceDiagnosticRegression(Action<bool,string> check){string stage=Package.ServiceTestLine("START_SERVICE","Stopped","timeout");check(stage.Contains("STAGE=START_SERVICE")&&stage.Contains("STATE=Stopped")&&stage.Contains("DETAIL=timeout"),"package service smoke test diagnostics record the failing stage, service state, and detail");}
  static void UpdateErrorRegression(Action<bool,string> check){
   string timeout=UpdateForm.ExplainCheckFailure(new TaskCanceledException());check(timeout.Contains("GitHub")&&timeout.Contains("ожидания"),"release check explains a GitHub timeout");
   var dns=new HttpRequestException("request failed",new WebException("dns failed",WebExceptionStatus.NameResolutionFailure));string dnsText=UpdateForm.ExplainCheckFailure(dns);check(dnsText.Contains("DNS")&&dnsText.Contains("GitHub"),"release check identifies DNS resolution failures");
