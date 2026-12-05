@@ -30,7 +30,7 @@ public class UpdateForm:Form {
   var source=new LinkLabel {Name="sourceCode",Text="Исходный код на GitHub",Dock=DockStyle.Bottom,Height=28,LinkColor=UiTheme.Accent};source.LinkClicked+=(s,e)=>Process.Start(new ProcessStartInfo("https://github.com/"+Repo) {UseShellExecute=true});
   Controls.Add(details);Controls.Add(source);Controls.Add(top);UiTheme.Apply(this);
   details.Text="Текущая версия: "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nЗапуск установщика сохраняет настройки. Новую версию можно скачать через GitHub в браузере и выбрать здесь.\r\nСторонние обновления движка проверяются отдельной кнопкой главного окна.\r\n\r\nMIT License · ivanmorkovka1-ux\r\nЛицензии сторонних компонентов находятся в папке licenses.";
-  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.18");
+  client.DefaultRequestHeaders.UserAgent.ParseAdd("Zapret2Manager/3.8.19");
   check.Click+=async(s,e)=>await Check();download.Click+=async(s,e)=>await Download();
   FormClosed+=(s,e)=>{closed=true;client.Dispose();};
  }

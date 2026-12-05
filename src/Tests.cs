@@ -29,6 +29,7 @@ public static class Tests {
    await InstallTransactionRegression(Check);
    FlowsealAlt14Regression(Check);
    FlowsealAlt4Regression(Check);
+   await QuickUdpRegression(Check);
    Check(MainForm.ServiceActionText("Running")=="Выключить zapret"&&MainForm.ServiceActionText("Stopped")=="Включить zapret"&&MainForm.ServiceActionText("NotInstalled")=="Установить службу","home service action follows running, stopped and missing states");
    var oldSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"GameUdpPreset\":\"flowseal-exp\",\"FaceitServerExclusions\":true}");
    string migratedConfig=Core.Build(oldSettings);
@@ -83,6 +84,19 @@ public static class Tests {
   string tuned=Network.TuneBase(basis,candidate);
   check(tuned.Contains("seqovl=600")&&tuned.Contains("pos=sld,sld+3,endhost-1")&&tuned.Contains("tcp_ack=-66000")&&tuned.Contains("seqovl_pattern=tls_google")&&tuned.Contains("--blob=zero4:0x00000000"),"ALT4 applies its split positions and ACK behavior using local inline/available TLS blobs");
  }
+ static async Task QuickUdpRegression(Action<bool,string> check){
+  var web=new Sample {Target="Discord Gateway",Core=true,Success=true,Seconds=.2};
+  Func<CancellationToken,Task<Sample[]>> webProbe=token=>Task.FromResult(new[]{web});
+  var udpGood=new Sample {Target="UDP STUN direct: fixture",Success=true,Seconds=.03};
+  var udpBad=new Sample {Target="UDP STUN direct: fixture",Success=false,Seconds=2.2};
+  var withUdp=await Network.MeasureQuick(CancellationToken.None,webProbe,token=>Task.FromResult(udpGood));
+  var withoutUdp=await Network.MeasureQuick(CancellationToken.None,webProbe,token=>Task.FromResult(udpBad));
+  check(withUdp.Samples.Any(s=>s.Target.StartsWith("UDP STUN")&&s.Success&&!s.Core),"quick strategy measurement records UDP STUN without making it mandatory");
+  check(Network.QuickUdpTimeoutMs==1500,"quick UDP probe has a bounded timeout to keep auto-tuning responsive");
+  var winner=Network.Winner(new[]{new Candidate {Id="udp-response",Measurement=withUdp},new Candidate {Id="web-only",Measurement=withoutUdp}});
+  check(winner!=null&&winner.Id=="udp-response","successful quick UDP response affects strategy ranking");
+ }
+ public static async Task<int> RunQuickUdpTest(string report){var results=new List<string>();int failures=0;await QuickUdpRegression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  public static int RunFlowsealStrategyRegression(string report){var results=new List<string>();int failures=0;Action<bool,string> check=(ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};FlowsealAlt14Regression(check);FlowsealAlt4Regression(check);results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  public static async Task<int> RunInstallTransactionTest(string report){var results=new List<string>();int failures=0;await InstallTransactionRegression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  public static int RunAboutConsolidationTest(string report){var results=new List<string>();int failures=0;Action<bool,string> check=(ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};check(Type.GetType("ZapretManager.AboutForm")==null,"standalone About window is removed");using(var update=new UpdateForm()){var controls=Walk(update).ToArray();check(controls.OfType<LinkLabel>().Any(l=>l.Name=="sourceCode"&&l.Text.Contains("GitHub")),"source-code link is available in the existing update window");check(controls.OfType<TextBox>().Any(t=>t.Text.Contains("MIT License")&&t.Text.IndexOf("лицензии сторонних компонентов",StringComparison.OrdinalIgnoreCase)>=0),"version and license information stay available with update details");}results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
