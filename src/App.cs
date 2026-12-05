@@ -22,6 +22,7 @@ static class Program {
   if(args.Length>1&&args[0]=="--test-about-consolidation"){return Tests.RunAboutConsolidationTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-update-channels"){return Tests.RunUpdateChannelTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-atomic-write"){return Tests.RunAtomicWriteTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-discord-voice-profile"){return Tests.RunDiscordVoiceProfileTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-quick-udp"){return Tests.RunQuickUdpTest(args[1]).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--test-convenience"){return ConvenienceTests.Run(args[1],args.Contains("--integration")).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--prepare-target"){Core.Root=Path.GetFullPath(args[1]);if(Directory.Exists(Core.Root))Package.Prepare();return 0;}

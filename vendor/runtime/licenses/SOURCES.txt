@@ -28,9 +28,12 @@ https://github.com/Flowseal/zapret-discord-youtube
 https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0/lua
 Copyright (c) 2024-2026 Flowseal; MIT License in `Flowseal-wssize-MIT.txt`.
 
-The optional Discord Voice EXP profile reuses `bin/quic_initial_www_google_com_2.bin`
-and `bin/quic_initial_www_google_com_3.bin` from Flowseal's 2.0.0 release:
+The optional Discord Voice EXP profile adapts the packet rules from `general (EXP).bat`
+in Flowseal's 2.0.0 release and reuses `bin/quic_initial_www_google_com_2.bin`
+and `bin/quic_initial_www_google_com_3.bin`:
+https://github.com/Flowseal/zapret-discord-youtube/blob/2.0.0/general%20(EXP).bat
 https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0/bin
+The profile keeps the `--out-range=-n4` scope on unknown UDP payload handling.
 Copyright (c) 2024-2026 Flowseal; MIT License in `Flowseal-wssize-MIT.txt`.
 
 The application source code is included in the app directory. Build with
