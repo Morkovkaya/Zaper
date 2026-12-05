@@ -42,10 +42,17 @@ def write(name, value): atomic_bytes(home()/name, (json.dumps(value,indent=2)+'\
 
 
 @contextmanager
-def lock():
+def lock(timeout=0):
     with (home()/'lock').open('a') as stream:
-        try: fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: raise RuntimeError('Ограничитель уже работает') from None
+        deadline=time.monotonic()+max(0,float(timeout))
+        while True:
+            try:
+                fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining=deadline-time.monotonic()
+                if remaining<=0: raise RuntimeError('Ограничитель уже работает') from None
+                time.sleep(min(.02,remaining))
         yield
 
 
@@ -131,7 +138,7 @@ def recover_owned():
 
 
 def recover():
-    with lock(): return recover_owned()
+    with lock(timeout=2): return recover_owned()
 
 
 class Relay:
@@ -204,12 +211,12 @@ def watch(pid,birth):
     while identity(pid)==birth: time.sleep(.2)
     live=document('pending.json')
     if live and (live['pid'],live['birth'])==(pid,birth):
-        with lock():
+        with lock(timeout=2):
             recover_owned(); (home()/'live.json').unlink(missing_ok=True)
 
 
 async def serve(rate,port,upstream,desktop_name):
-    with lock():
+    with lock(timeout=2):
         recover_owned()
         relay=Relay(upstream,rate,port)
         desktop=adapter(desktop_name)
