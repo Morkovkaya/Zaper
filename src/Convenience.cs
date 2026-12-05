@@ -74,7 +74,7 @@ public static class Convenience {
      Directory.CreateDirectory(Path.GetDirectoryName(destination));entry.ExtractToFile(destination,true);changed.Add(entry.FullName);
     }
    }
-   Core.Preflight();var text=Core.Build(Core.Load());await Core.Validate(text,token);File.WriteAllText(Core.PathOf("config.txt"),text+"\r\n",Encoding.ASCII);
+   Core.Preflight();var text=Core.Build(Core.Load());await Core.Validate(text,token);Core.AtomicWriteText(Core.PathOf("config.txt"),text+"\r\n",Encoding.ASCII);
    await Exclusions.Ensure();
    if(Core.State()=="NotInstalled")await Core.Install(token);else if(running)Core.Control("On");
    return "Проверка пройдена. Восстановлено файлов: "+changed.Count+". Конфигурация проверена, службы настроены. "+(backup==null?"":"Копия настроек сохранена в истории.");
