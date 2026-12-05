@@ -28,10 +28,12 @@ $app = Join-Path $payload 'app\Zapret2Manager.exe'
 Run-App $app '--configure-package'
 # Keep every attempt: Cygwin initialization and the old process-enumeration
 # check can race on hosted runners. Other failures are never retried.
-function Run-Suite($suiteApp, $suiteSwitch, $report) {
+function Run-Suite($suiteApp, $suiteSwitch, $report, $extraArgs = '') {
 for ($attempt = 1; $attempt -le 3; $attempt++) {
     try {
-        Run-App $suiteApp "$suiteSwitch `"$report`""
+        $arguments = "$suiteSwitch `"$report`""
+        if ($extraArgs) { $arguments += " $extraArgs" }
+        Run-App $suiteApp $arguments
         break
     } catch {
         if (!(Test-Path $report)) { throw }
@@ -54,7 +56,7 @@ foreach ($report in @('self-test.txt', 'update-actions-test.txt', 'ui-test.txt',
     $text = Get-Content (Join-Path $evidence $report) -Raw
     if ($text -match '(?m)^FAIL:' -or $text -notmatch 'PASS') { throw "Failed report: $report`n$text" }
 }
-Run-App $app "--test-convenience `"$evidence\convenience.txt`" --integration"
+Run-Suite $app '--test-convenience' "$evidence\convenience.txt" '--integration'
 Run-App $app '--test-package-service'
 Copy-Item "$payload\package-service-test.txt" $evidence
 $target = Join-Path $env:RUNNER_TEMP 'zapret2-installer-test'
