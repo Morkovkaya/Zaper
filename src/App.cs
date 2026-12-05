@@ -38,14 +38,14 @@ static class Program {
   if(args.Length>0&&args[0]=="--self-test"){return Tests.Run(args.Skip(1).ToArray()).GetAwaiter().GetResult();}
   if(args.Contains("--ui-test")){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);return UiRegression.Run().GetAwaiter().GetResult();}
   bool preview=args.Contains("--preview");if(!preview&&!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)){Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location){UseShellExecute=true,Verb="runas",Arguments=string.Join(" ",args.Select(Core.Quote))});return 0;}
-  using(var mutex=new Mutex(false,@"Local\Zapret2NativeManager")){bool own=false;try{try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}if(!own){IntPtr window=FindWindow(null,"Zaper 3.8.25");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return 0;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new MainForm(preview,args.Contains("--tray")));}finally{if(own)mutex.ReleaseMutex();}}return 0;
+  using(var mutex=new Mutex(false,@"Local\Zapret2NativeManager")){bool own=false;try{try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}if(!own){IntPtr window=FindWindow(null,"Zaper 3.8.26");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return 0;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new MainForm(preview,args.Contains("--tray")));}finally{if(own)mutex.ReleaseMutex();}}return 0;
  }catch(Exception e){if(args.Any(a=>a=="--test-convenience"||a=="--test-save-exclusions"||a=="--check-runtime"||a=="--test-canonical-helper"||a=="--repair-check"||a=="--prepare-target"||a=="--engine-service"||a=="--exclusion-service"||a=="--prepare-package"||a=="--exclusion-worker"||a=="--configure-package"||a=="--uninstall-package"||a=="--test-package-service")){File.WriteAllText(Core.PathOf("package-error.txt"),e.ToString());return 1;}if(args.Contains("--self-test")){File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fatal-test.txt"),e.ToString());}else MessageBox.Show(e.Message,"Zaper — ошибка",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}}
 }
 public class MainForm:Form {
  FlowLayoutPanel panel=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(18)};Control uploadRow;
  readonly Label status=new Label(),context=new Label(),strategy=new Label();readonly TextBox log=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=145};readonly ProgressBar progress=new ProgressBar {Height=20};readonly ComboBox game=new ComboBox(),ips=new ComboBox(),discord=new ComboBox(),gameFake=new ComboBox(),youtubeWsMode=new ComboBox();readonly ComboBox strategyChoice=new ComboBox();readonly CheckBox check=new CheckBox {Text="Проверять обновления при открытии"};readonly ToolTip tooltips=new ToolTip();readonly NumericUpDown rate=new NumericUpDown {Minimum=1,Maximum=100,Value=17,Width=65};readonly List<Control> changes=new List<Control>();readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer {Interval=1500};CancellationTokenSource cancellation;bool busy;bool preview;readonly bool startHidden;bool firstVisibility;public readonly LatencyPanel NetworkGraph=new LatencyPanel();
  public MainForm(bool previewMode=false,bool forceTray=false){
-  preview=previewMode;startHidden=forceTray||(!preview&&(!Program.UiTesting||Program.TestStartupPreferences)&&Convenience.Preferences().StartInTray);Text="Zaper 3.8.25";Size=new Size(1100,820);MinimumSize=new Size(960,700);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;BackColor=UiTheme.Background;ForeColor=UiTheme.Text;Font=new Font("Segoe UI",10);
+  preview=previewMode;startHidden=forceTray||(!preview&&(!Program.UiTesting||Program.TestStartupPreferences)&&Convenience.Preferences().StartInTray);Text="Zaper 3.8.26";Size=new Size(1100,820);MinimumSize=new Size(960,700);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;BackColor=UiTheme.Background;ForeColor=UiTheme.Text;Font=new Font("Segoe UI",10);
   var sidebar=new FlowLayoutPanel {Dock=DockStyle.Left,Width=205,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(18,26,18,18),BackColor=UiTheme.Surface};
   sidebar.Controls.Add(new Label {Text="Zaper",Name="brand",Width=165,Height=48});
   sidebar.Controls.Add(new Label {Text="Управление подключением",Width=165,Height=52,ForeColor=UiTheme.Muted});
@@ -100,15 +100,19 @@ public class MainForm:Form {
   panel=diagnosticsPage;
   page("Обслуживание");
   Header("Обновления");
-  Row(Button("Обновить список IP",()=>Do(async tk=>Log(await Core.UpdateIPs(tk)))),Button("Hosts",()=>new HostsForm().Show(this),false));
-  Row(Button("Обновление приложения",()=>new UpdateForm().Show(this),false),Button("Обновление движка",()=>Do(async tk=>Log(await Core.Updates()))));
+  Row(Button("Обновление приложения",()=>new UpdateForm().Show(this),false));
   Header("Служба Windows");
   Add(new Label {Text="Установка и удаление службы. Файлы и настройки сохраняются.",Height=38,ForeColor=UiTheme.Muted});
   Row(Button("Проверить и исправить",()=>Do(async tk=>Log(await Convenience.Repair(tk)))));
+  var maintenancePage=panel;var maintenanceTools=new FlowLayoutPanel {AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(0),Padding=new Padding(0),Visible=false};Button maintenanceToggle=null;maintenanceToggle=Button("Дополнительное обслуживание  ▸",()=>{maintenanceTools.Visible=!maintenanceTools.Visible;maintenanceToggle.Text=maintenanceTools.Visible?"Скрыть дополнительное обслуживание  ▾":"Дополнительное обслуживание  ▸";},false);Row(maintenanceToggle);maintenancePage.Controls.Add(maintenanceTools);panel=maintenanceTools;maintenanceTools.SizeChanged+=(s,e)=>{foreach(Control c in maintenanceTools.Controls)c.Width=Math.Max(350,maintenanceTools.ClientSize.Width-24);};
+  Header("Списки и движок");
+  Row(Button("Обновить список IP",()=>Do(async tk=>Log(await Core.UpdateIPs(tk)))),Button("Hosts",()=>new HostsForm().Show(this),false));
+  Row(Button("Обновление движка",()=>Do(async tk=>Log(await Core.Updates()))));
   Header("Защита исходящей скорости через прокси");
   Add(new Label {Text="Лимит полезен только при активном системном прокси. Скорость задаётся отдельно.",Height=42,ForeColor=UiTheme.Muted});
   Row(Label("Скорость"),rate,Label("Мбит/с"),Button("Включить лимит",Protect),Button("Снять лимит",()=>Do(tk=>{Relay.Off();Log("Исходный proxy восстановлен");return Task.FromResult(0);})));uploadRow=panel.Controls[panel.Controls.Count-1];
   Row(Button("Удалить службу",()=>Do(async tk=>{await Core.Remove(tk);Log("Служба удалена; файлы сохранены");})));
+  panel=maintenancePage;
   UiTheme.Apply(this);log.Font=new Font("Consolas",9);
   foreach(var p in pages)foreach(Control c in p.Controls)if(c.Name=="heading")c.Font=new Font("Segoe UI",17,FontStyle.Bold);
   sidebar.Controls[0].Font=new Font("Segoe UI",19,FontStyle.Bold);status.Font=new Font("Segoe UI",18,FontStyle.Bold);
@@ -123,12 +127,12 @@ public class MainForm:Form {
   foreach(Size size in new[]{original,MinimumSize}){
    Size=size;
    for(int i=0;i<pages.Count;i++){
-    SelectPage(i);PerformLayout();pages[i].PerformLayout();Application.DoEvents();if(i==1){foreach(Control row in pages[i].Controls)foreach(Control c in row.Controls){var button=c as Button;if(button!=null&&button.Text.StartsWith("Дополнительные параметры")){button.PerformClick();pages[i].PerformLayout();Application.DoEvents();}}}
+    SelectPage(i);PerformLayout();pages[i].PerformLayout();Application.DoEvents();if(i==1||i==3){foreach(Control row in pages[i].Controls)foreach(Control c in row.Controls){var button=c as Button;if(button!=null&&(button.Text.StartsWith("Дополнительные параметры")||button.Text.StartsWith("Дополнительное обслуживание"))){button.PerformClick();pages[i].PerformLayout();Application.DoEvents();}}}
     foreach(Control row in pages[i].Controls){var flow=row as FlowLayoutPanel;if(flow==null)continue;flow.PerformLayout();foreach(Control c in flow.Controls){if(c.Visible&&(c.Right>flow.ClientSize.Width||c.Bottom>flow.ClientSize.Height)){report.Add("FAIL: clipped control "+c.Text+" at "+size);failures++;}}}
     if(size==original)using(var bitmap=new Bitmap(Width,Height)){DrawToBitmap(bitmap,new Rectangle(Point.Empty,Size));bitmap.Save(Path.Combine(directory,"page-"+i+".png"));}
    }
   }
-  foreach(Control row in pages[1].Controls)foreach(Control c in row.Controls){var button=c as Button;if(button!=null&&button.Text.StartsWith("Скрыть дополнительные"))button.PerformClick();}Size=original;SelectPage(0);report.Add("Failures: "+failures);File.WriteAllLines(Path.Combine(directory,"layout-test.txt"),report);
+  foreach(Control row in pages[1].Controls)foreach(Control c in row.Controls){var button=c as Button;if(button!=null&&button.Text.StartsWith("Скрыть дополнительные"))button.PerformClick();}foreach(Control row in pages[3].Controls)foreach(Control c in row.Controls){var button=c as Button;if(button!=null&&button.Text.StartsWith("Скрыть дополнительное обслуживание"))button.PerformClick();}Size=original;SelectPage(0);report.Add("Failures: "+failures);File.WriteAllLines(Path.Combine(directory,"layout-test.txt"),report);
  }
  public void SelectPage(int index){for(int i=0;i<pages.Count;i++){pages[i].Visible=i==index;navigation[i].BackColor=i==index?UiTheme.Accent:UiTheme.Surface;}pages[index].BringToFront();}
  public void Log(string text){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(Log),text);return;}string line="["+DateTime.Now.ToString("HH:mm:ss")+"] "+text+Environment.NewLine;log.AppendText(line);try{File.AppendAllText(Core.PathOf("native-manager.log"),line);}catch{}}
