@@ -88,8 +88,8 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
             continue
         if existing and existing.get('target_commitish') != commit: raise ValueError('Existing draft targets another commit: ' + tag)
         title = f'Zaper {platform} {channel.title()} {tag[1:]}'
-        build_date = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
-        notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата сборки (UTC): {build_date}\nКоммит: {commit}\n'
+        published_at = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+        notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата публикации (UTC): {published_at}\nКоммит: {commit}\n'
                  f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n'
                  'Изменения: ниже приведён список коммитов, сформированный GitHub для этого выпуска.\n'
                  'Известные проблемы: предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')

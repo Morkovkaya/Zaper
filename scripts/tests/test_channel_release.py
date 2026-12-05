@@ -47,7 +47,8 @@ class ChannelReleaseTests(unittest.TestCase):
             self.assertTrue(all('--prerelease' in call and '--draft' in call for call in creates))
             self.assertTrue(all('--generate-notes' in call for call in creates))
             notes=creates[0][creates[0].index('--notes')+1]
-            self.assertRegex(notes,r'Дата сборки \(UTC\): \d{4}-\d{2}-\d{2}T')
+            self.assertRegex(notes,r'Дата публикации \(UTC\): \d{4}-\d{2}-\d{2}T')
+            self.assertNotIn('Дата сборки',notes)
             self.assertIn('Известные проблемы:',notes)
             self.assertIn('Установщик: '+names[0],notes)
             self.assertIn('Контрольная сумма: SHA256-3.8.30-beta.124.txt',notes)
