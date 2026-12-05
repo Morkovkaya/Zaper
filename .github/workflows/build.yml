@@ -72,16 +72,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || github.sha }}
+      - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
       - name: Validate Canary source for Beta
         if: github.event_name == 'workflow_dispatch' && inputs.release_channel == 'beta'
         env:
           GH_TOKEN: ${{ github.token }}
           CANARY_TAG: ${{ inputs.release_ref }}
-        run: python3 scripts/channel_release.py validate-canary --repo "$GITHUB_REPOSITORY" --tag "$CANARY_TAG"
+        run: python3 release-tools/scripts/channel_release.py validate-canary --repo "$GITHUB_REPOSITORY" --tag "$CANARY_TAG"
       - name: Prepare preview version
         id: preview
         if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
-        run: python3 scripts/channel_release.py prepare --root . --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}' >> "$GITHUB_OUTPUT"
+        run: python3 release-tools/scripts/channel_release.py prepare --root . --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}' >> "$GITHUB_OUTPUT"
       - name: Resolve release versions
         id: versions
         run: |
@@ -94,7 +99,10 @@ jobs:
         id: source
         run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Release automation tests
-        run: python3 -m unittest discover -s scripts/tests -v
+        run: |
+          test_root=scripts
+          if [ -d release-tools/scripts/tests ]; then test_root=release-tools/scripts; fi
+          python3 -m unittest discover -s "$test_root/tests" -v
       - name: Package pinned universal runtime
         run: python3 scripts/package-linux.py
       - name: Install test tools
