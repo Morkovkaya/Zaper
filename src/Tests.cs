@@ -29,6 +29,7 @@ public static class Tests {
    await InstallTransactionRegression(Check);
    FlowsealAlt14Regression(Check);
    FlowsealAlt4Regression(Check);
+   UdpTuningRegression(Check);
    await QuickUdpRegression(Check);
    Check(MainForm.ServiceActionText("Running")=="Выключить zapret"&&MainForm.ServiceActionText("Stopped")=="Включить zapret"&&MainForm.ServiceActionText("NotInstalled")=="Установить службу","home service action follows running, stopped and missing states");
    var oldSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"GameUdpPreset\":\"flowseal-exp\",\"FaceitServerExclusions\":true}");
@@ -84,6 +85,13 @@ public static class Tests {
   string tuned=Network.TuneBase(basis,candidate);
   check(tuned.Contains("seqovl=600")&&tuned.Contains("pos=sld,sld+3,endhost-1")&&tuned.Contains("tcp_ack=-66000")&&tuned.Contains("seqovl_pattern=tls_google")&&tuned.Contains("--blob=zero4:0x00000000"),"ALT4 applies its split positions and ACK behavior using local inline/available TLS blobs");
  }
+ static void UdpTuningRegression(Action<bool,string> check){
+  var udp2=Network.Find("udp-2");var udp6=Network.Find("udp-6");
+  string basis="--new\r\n--lua-desync=fake:blob=quic_google:repeats=4\r\n--lua-desync=fake:blob=discord_udp:repeats=4:payload=all\r\n--new\r\n--filter-udp=1024-65535\r\n--lua-desync=fake:blob=game_udp:repeats=5:payload=all\r\n";
+  string tuned2=Network.TuneBase(basis,udp2);string tuned6=Network.TuneBase(basis,udp6);
+  check(tuned2.Contains("blob=game_udp:repeats=2:payload=all")&&tuned6.Contains("blob=game_udp:repeats=6:payload=all"),"UDP repeat candidates also tune the game UDP profile while preserving payload scope");
+  check(tuned2.Contains("blob=quic_google:repeats=2")&&tuned2.Contains("blob=discord_udp:repeats=2:payload=all")&&tuned6.Contains("blob=discord_udp:repeats=6:payload=all"),"UDP repeat candidates keep QUIC and Discord UDP settings aligned");
+ }
  static async Task QuickUdpRegression(Action<bool,string> check){
   var web=new Sample {Target="Discord Gateway",Core=true,Success=true,Seconds=.2};
   Func<CancellationToken,Task<Sample[]>> webProbe=token=>Task.FromResult(new[]{web});
@@ -97,7 +105,7 @@ public static class Tests {
   check(winner!=null&&winner.Id=="udp-response","successful quick UDP response affects strategy ranking");
  }
  public static async Task<int> RunQuickUdpTest(string report){var results=new List<string>();int failures=0;await QuickUdpRegression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
- public static int RunFlowsealStrategyRegression(string report){var results=new List<string>();int failures=0;Action<bool,string> check=(ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};FlowsealAlt14Regression(check);FlowsealAlt4Regression(check);results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
+ public static int RunFlowsealStrategyRegression(string report){var results=new List<string>();int failures=0;Action<bool,string> check=(ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};FlowsealAlt14Regression(check);FlowsealAlt4Regression(check);UdpTuningRegression(check);results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  public static async Task<int> RunInstallTransactionTest(string report){var results=new List<string>();int failures=0;await InstallTransactionRegression((ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;});results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  public static int RunAboutConsolidationTest(string report){var results=new List<string>();int failures=0;Action<bool,string> check=(ok,name)=>{results.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};check(Type.GetType("ZapretManager.AboutForm")==null,"standalone About window is removed");using(var update=new UpdateForm()){var controls=Walk(update).ToArray();check(controls.OfType<LinkLabel>().Any(l=>l.Name=="sourceCode"&&l.Text.Contains("GitHub")),"source-code link is available in the existing update window");check(controls.OfType<TextBox>().Any(t=>t.Text.Contains("MIT License")&&t.Text.IndexOf("лицензии сторонних компонентов",StringComparison.OrdinalIgnoreCase)>=0),"version and license information stay available with update details");}results.Add("Failures: "+failures);Directory.CreateDirectory(Path.GetDirectoryName(report));File.WriteAllLines(report,results,Encoding.UTF8);return failures==0?0:1;}
  static async Task Integration(CancellationToken token){var snap=Core.Backup();try{Core.Guard();Core.Control("Off");Check(Core.State()=="Stopped","native stop service");Core.Service="zapret2-native-test";try{await Core.Install(token);Check(Core.State()=="Running","native SCM create/start test service");Core.Control("Restart");Check(Core.State()=="Running","native service restart");await Core.Remove(token);Check(Core.State()=="NotInstalled","native test service remove");}finally{if(Core.State()!="NotInstalled")Core.Remove(token).GetAwaiter().GetResult();Core.Service="zapret2";}}finally{Core.Service="zapret2";Core.Restore(snap);}Check(Core.State()==snap.State,"original service restored after install/remove tests");
