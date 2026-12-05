@@ -441,7 +441,9 @@ class App:
             data = json.loads(output)
             if window in self.dialogs: details.set_text(data['message'])
             self.result_dialog('Обновление Zaper', data['message'])
-        self.row(content, self.button('Установить обновление', lambda: self.run(['app-install'], True, payload=json.dumps({'token': token.get(), 'channel': channel.get()}), after=installed, quiet=True)))
+        def install_update(): self.run(['app-install'], True, payload=json.dumps({'token': token.get(), 'channel': channel.get()}), after=installed, quiet=True)
+        window.install_update = install_update
+        self.row(content, self.button('Установить обновление', install_update))
         self.row(content, self.button('Проверить релиз', lambda: self.run(['app-updates'], payload=json.dumps({'token': token.get(), 'channel': channel.get()}), after=checked, quiet=True)), self.button('Скачать с SHA256', download), self.button('Открыть Releases', lambda: webbrowser.open('https://github.com/Morkovkaya/Zaper/releases'), managed=False))
         window.show_all(); return window
 
