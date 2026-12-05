@@ -1,9 +1,10 @@
-Third-party components are unmodified. Their respective licenses apply.
+Third-party components are sourced from the official releases. The only local source edit is removal of trailing whitespace from one blank line in `lua/zapret-obfs.lua`; behavior is unchanged. Their respective licenses apply.
 
-zapret2 / winws2 1.0.5.2:
+zapret2 / winws2 1.0.8:
 https://github.com/bol-van/zapret2
 https://github.com/bol-van/zapret-win-bundle
-https://github.com/bol-van/zapret2/tree/6b6c63e3385fa73f8af3be4a69171e947f5a319d
+https://github.com/bol-van/zapret2/tree/93fbe9af8110107f44b70dba1ee956a0902f65b6
+Windows runtime bundle commit: caf11b2d799325453e7eb9faa7217f771a268bfb
 
 WinDivert:
 https://github.com/basil00/WinDivert

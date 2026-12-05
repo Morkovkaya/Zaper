@@ -13,13 +13,13 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'linux'))
 from zaper_version import BUNDLE_NAME
-VERSION = 'v1.0.5.2'
+VERSION = 'v1.0.8'
 HASHES = {
-    'x86_64': 'de1414b1e0f9a5659d438cddcb0c7e9099b4533bf5c8a3cf841c7bc7e5aa1473',
-    'arm64': '8788877cd4b3140357dd10524832ca508d47055efae072bc426b887bfea253a7',
+    'x86_64': '64e15c01f1c0d29f4f42f3a069dff635d08d53dde59cf64aaf551672e2749e32',
+    'arm64': '46d2dc2ddb20d103a3675727531068e7c98f637ae69add5ff4d9b0df04915fea',
 }
 # Pin the complete archive too: Lua is executed as root, not just the engine.
-ARCHIVE_SHA256 = 'fb3bcf69e7d86b9fa2d60bd53c956ac06d9dcc3adf9392afd84865f1d94b1158'
+ARCHIVE_SHA256 = 'fbd2c39941eea436dce5df4ab51fd19163f31d6b6b49131195400cc552fe77ff'
 
 
 def package(archive, output):

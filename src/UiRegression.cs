@@ -13,7 +13,7 @@ public static class UiRegression {
   Action<bool,string> check=(ok,name)=>{report.Add((ok?"PASS: ":"FAIL: ")+name);if(!ok)failures++;};
   check(CurlCommand.Route(null).StartsWith("-q --noproxy \"*\"",StringComparison.Ordinal),"direct curl route ignores curlrc and all proxy settings");check(CurlCommand.Route("127.0.0.1:10809").StartsWith("-q --noproxy \"\" --proxy \"http://127.0.0.1:10809\"",StringComparison.Ordinal),"explicit proxy curl route ignores curlrc and uses selected proxy");check(Network.HttpArguments(null,"body","https://example.test/").StartsWith("-q --noproxy \"*\"",StringComparison.Ordinal),"HTTP strategy probe bypasses ambient proxy");check(Network.HttpArguments("127.0.0.1:10809","body","https://example.test/").StartsWith("-q --noproxy \"\" --proxy \"http://127.0.0.1:10809\"",StringComparison.Ordinal),"HTTP proxy probe uses only its explicit proxy");check(Network.QuicArguments().StartsWith("-q --noproxy \"*\"",StringComparison.Ordinal),"QUIC probe is direct and ignores curlrc proxy overrides");
   var form=new MainForm();form.Shown+=async(s,e)=>{try{
-   check(form.Text=="Zaper 3.8.8","short zaper window title");
+   check(form.Text=="Zaper 3.8.9","short zaper window title");
    check(All(form).OfType<Button>().Any(b=>b.Text=="Включить zapret")&&All(form).OfType<Button>().Any(b=>b.Text=="Выключить"),"home exposes primary service actions");
    check(All(form).OfType<Button>().Any(b=>b.Text=="Профили подключения"),"quick profile access remains available");
    check(All(form).OfType<Button>().Any(b=>b.Text=="Проверить сеть"),"network diagnostics remain available");

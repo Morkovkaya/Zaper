@@ -4,7 +4,7 @@ AppId={code:InstallerAppId}
 AppName=Zaper
 ; Keep installer recognition compatible with the 3.7/3.8 update dialogs.
 VersionInfoProductName=Zapret 2 Manager
-AppVersion=3.8.8
+AppVersion=3.8.9
 AppPublisher=Zapret 2 Manager Community
 DefaultDirName={commonappdata}\zapret2
 DisableDirPage=yes
@@ -21,7 +21,7 @@ ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=Zapret2Manager-Setup-3.8.8-x64
+OutputBaseFilename=Zapret2Manager-Setup-3.8.9-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -42,7 +42,7 @@ Name: "service"; Description: "Установить и включить служ
 Source: "{#Payload}\app\*"; DestDir: "{app}\app"; Excludes: "tests,tests\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Payload}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Payload}\*"; DestDir: "{app}"; Excludes: "app\*,licenses\*,lua\*,http3\*,windivert.filter\*,winws2.exe,cygwin1.dll,WinDivert.dll,WinDivert64.sys,runtime-sha256.json"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs uninsneveruninstall
-Source: "{#Payload}\winws2.exe"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('winws2.exe', 'EB9807972C15F05A00416B0549D766A71C9186F8101D406E3CC6C16278164D9E')
+Source: "{#Payload}\winws2.exe"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('winws2.exe', '9118B6B67C9F666F22C86F79323937B8F0D79F4358F1EEC96F6C00CBDD61BED6')
 Source: "{#Payload}\cygwin1.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('cygwin1.dll', '103104A52E5293CE418944725DF19E2BF81AD9269B9A120D71D39028E821499B')
 Source: "{#Payload}\WinDivert.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('WinDivert.dll', '16ABD6A029E65557C6A309BEA7B13BF81FFF4E193567582E1CDDBF6719F323E0')
 Source: "{#Payload}\WinDivert64.sys"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall; Check: RuntimeDifferent('WinDivert64.sys', '8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2')

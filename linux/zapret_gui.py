@@ -514,7 +514,7 @@ class App:
         self.root.destroy()
 
     def about(self):
-        window = self.result_dialog('О приложении', 'Zaper ' + VERSION + '\nНативный GTK-интерфейс: Wayland и X11\nДвижок nfqws2 1.0.5.2\nMIT; лицензии движка включены в архив.\nHTTPS/ICMP не подтверждают работу Anti-Cheat.')
+        window = self.result_dialog('О приложении', 'Zaper ' + VERSION + '\nНативный GTK-интерфейс: Wayland и X11\nДвижок nfqws2 1.0.8\nMIT; лицензии движка включены в архив.\nHTTPS/ICMP не подтверждают работу Anti-Cheat.')
         window.set_default_size(640, 280)
 
 
