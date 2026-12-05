@@ -25,6 +25,7 @@ public static class Tests {
  static string Normalize(string text){return text.Replace("\r\n","\n").TrimEnd();}
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
+   Check(MainForm.ServiceActionText("Running")=="Выключить zapret"&&MainForm.ServiceActionText("Stopped")=="Включить zapret"&&MainForm.ServiceActionText("NotInstalled")=="Установить службу","home service action follows running, stopped and missing states");
    var oldSettings=Core.Json.Deserialize<Settings>("{\"Game\":\"udp\",\"IPSet\":\"loaded\",\"GameUdpPreset\":\"flowseal-exp\",\"FaceitServerExclusions\":true}");
    string migratedConfig=Core.Build(oldSettings);
    Check(Normalize(migratedConfig)==Normalize(Core.Build(new Settings {Game="udp",IPSet="loaded"})),"legacy settings migrate to standard UDP without changing other profiles");
