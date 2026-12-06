@@ -13,6 +13,11 @@ class WorkflowActionTests(unittest.TestCase):
             self.assertIn(switch,script, f'Windows CI must execute {switch}')
             self.assertIn(report,script, f'Windows CI must retain {report} evidence')
 
+    def test_windows_installer_ci_checks_installed_runtime_manifest(self):
+        script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
+        self.assertIn("Run-App \"$target\\app\\Zapret2Manager.exe\" '--check-runtime'",script)
+        self.assertIn('runtime-package-test.txt',script)
+
     def test_artifact_and_checkout_actions_use_current_node_runtimes(self):
         workflow=(Path(__file__).resolve().parents[2]/'.github'/'workflows'/'build.yml').read_text()
         minimum_major={'checkout':7,'upload-artifact':7,'download-artifact':8}
