@@ -79,9 +79,10 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
         checksum = artifact.parent / ('SHA256-' + tag[1:] + '.txt')
         checksum.write_text(hashlib.sha256(artifact.read_bytes()).hexdigest() + '  ' + name + '\n', encoding='ascii')
         artifacts.append((platform, tag, artifact, checksum))
+    releases = json.loads(run('api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
+    releases = [item for page in releases for item in page]
+    staged = []
     for platform, tag, artifact, checksum in artifacts:
-        pages = json.loads(run('api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
-        releases = [item for page in pages for item in page]
         existing = next((item for item in releases if item['tag_name'] == tag), None)
         if existing and not existing['draft']:
             print(tag + ' already published; leaving it unchanged')
@@ -102,6 +103,10 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
         received = next((item for item in assets if item['name'] == artifact.name), None)
         if not received or received.get('digest') != expected or received.get('size') != artifact.stat().st_size:
             raise ValueError('Uploaded preview artifact digest/size mismatch: ' + artifact.name)
+        staged.append((platform, tag))
+    # Keep both platform releases as drafts until every artifact has uploaded
+    # and its server-side digest/size has been checked.
+    for _, tag in staged:
         run('release', 'edit', tag, '--repo', repo, '--draft=false', '--prerelease=true', '--latest=false')
     return [windows_tag, linux_tag]
 

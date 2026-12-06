@@ -45,6 +45,11 @@ class ChannelReleaseTests(unittest.TestCase):
             edits=[call for call in calls if call[:2]==('release','edit')]
             self.assertEqual(len(creates),2)
             self.assertTrue(all('--prerelease' in call and '--draft' in call for call in creates))
+            verification_indexes=[i for i,call in enumerate(calls) if call[:2]==('release','view')]
+            edit_indexes=[i for i,call in enumerate(calls) if call[:2]==('release','edit')]
+            self.assertEqual(len(verification_indexes),2)
+            self.assertEqual(len(edit_indexes),2)
+            self.assertLess(max(verification_indexes),min(edit_indexes),'all platform assets must be verified before either release is published')
             self.assertTrue(all('--generate-notes' in call for call in creates))
             notes=creates[0][creates[0].index('--notes')+1]
             self.assertRegex(notes,r'Дата публикации \(UTC\): \d{4}-\d{2}-\d{2}T')
@@ -61,6 +66,25 @@ class ChannelReleaseTests(unittest.TestCase):
             def gh(*args):calls.append(args);return '[]'
             with self.assertRaises(ValueError):channel.publish(temp,'owner/repo','commit','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
         self.assertFalse(any(call[:2]==('release','create') for call in calls))
+
+    def test_preview_platforms_remain_drafts_until_both_assets_are_verified(self):
+        calls=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);names=('Zapret2Manager-Setup-3.8.30-canary.1-x64.exe','Zaper-3.8.1-linux.7-canary.1-universal.tar.gz')
+            files={}
+            for name in names:
+                path=root/name;path.write_bytes(name.encode());files[name]=path
+            def gh(*args):
+                calls.append(args)
+                if args[:2]==('release','view') and args[2].startswith('v3.8.1-linux.'):
+                    raise RuntimeError('fixture: Linux upload could not be verified')
+                if args[:2]==('release','view'):
+                    path=files[names[0]]
+                    return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
+                return '[]' if args[0]=='api' else ''
+            with self.assertRaisesRegex(RuntimeError,'Linux upload could not be verified'):
+                channel.publish(root,'owner/repo','commit-sha','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
+        self.assertFalse(any(call[:2]==('release','edit') for call in calls))
 
 
 if __name__=='__main__': unittest.main()
