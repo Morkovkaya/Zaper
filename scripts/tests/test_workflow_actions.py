@@ -32,5 +32,14 @@ class WorkflowActionTests(unittest.TestCase):
         self.assertIn('directory: /',config)
         self.assertIn('interval: monthly',config)
 
+    def test_release_publication_is_gated_to_main(self):
+        root=Path(__file__).resolve().parents[2]
+        workflow=(root/'.github'/'workflows'/'build.yml').read_text()
+        self.assertRegex(workflow,r"(?m)^  publish-preview:\n    if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs/heads/main' && \(inputs\.release_channel == 'canary' \|\| inputs\.release_channel == 'beta'\)$")
+        self.assertRegex(workflow,r"(?m)^  publish:\n    if: github\.event_name == 'push' && github\.ref == 'refs/heads/main'$")
+        self.assertRegex(workflow,r'(?m)^      release_channel:\n(?:.*\n){0,4}        options: \[verify, canary, beta\]$')
+        readme=(root/'README.md').read_text(encoding='utf-8')
+        self.assertIn('Запуск workflow с другой ветки может собрать артефакты, но не публикует релиз.',readme)
+
 
 if __name__=='__main__': unittest.main()
