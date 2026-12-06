@@ -28,6 +28,7 @@ public class UpdateForm:Form {
  public static string ChannelOf(string tag){var match=ChannelTag.Match(tag??"");return !match.Success?null:(match.Groups[4].Success?match.Groups[4].Value:"release");}
  static string LoadChannel(){try{using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Zaper")){string value=key==null?null:Convert.ToString(key.GetValue("UpdateChannel"));return value=="beta"||value=="canary"?value:"release";}}catch{return "release";}}
  static void SaveChannel(string channel){using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Zaper")){if(key==null)throw new IOException("Не удалось сохранить настройки канала");key.SetValue("UpdateChannel",channel,RegistryValueKind.String);}}
+ internal static void PromoteVerifiedFile(string temporary,string destination){string source=Path.GetFullPath(temporary),target=Path.GetFullPath(destination);if(string.Equals(source,target,StringComparison.OrdinalIgnoreCase)||!string.Equals(Path.GetDirectoryName(source),Path.GetDirectoryName(target),StringComparison.OrdinalIgnoreCase))throw new IOException("Проверенный файл должен находиться рядом с целевым файлом");if(File.Exists(target))File.Replace(source,target,null);else File.Move(source,target);}
  public static Dictionary<string,object> SelectRelease(IEnumerable<Dictionary<string,object>> releases,string channel){
   if(channel!="release"&&channel!="beta"&&channel!="canary")throw new ArgumentException("Неизвестный канал обновлений");
   var candidates=new List<Tuple<long[],Dictionary<string,object>>>();
@@ -132,7 +133,7 @@ public class UpdateForm:Form {
      if(!string.Equals("sha256:"+hash,Convert.ToString(asset["digest"]),StringComparison.OrdinalIgnoreCase))throw new Exception("SHA-256 скачанного файла не совпадает с метаданными GitHub");
     }
     if(closed)return;
-    File.Copy(temp,picker.FileName,true);details.AppendText("\r\nSHA-256 проверена. Файл сохранён: "+picker.FileName);Install(picker.FileName);
+    PromoteVerifiedFile(temp,picker.FileName);details.AppendText("\r\nSHA-256 проверена. Файл сохранён: "+picker.FileName);Install(picker.FileName);
    }catch(Exception e){if(!closed)details.Text="Скачивание не завершено: "+e.Message;}
    finally{if(File.Exists(temp))File.Delete(temp);if(!closed)download.Enabled=true;}
   }
