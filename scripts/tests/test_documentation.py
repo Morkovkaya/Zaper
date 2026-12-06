@@ -8,13 +8,14 @@ ROOT = Path(__file__).resolve().parents[2]
 class DocumentationTests(unittest.TestCase):
     def test_readme_explains_how_to_reach_preview_channels_from_stable_3_8_30(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
-        self.assertIn('https://github.com/Morkovkaya/Zaper/releases/tag/v3.8.30-canary.177', readme)
-        self.assertIn('https://github.com/Morkovkaya/Zaper/releases/tag/v3.8.30-beta.179', readme)
-        self.assertNotIn('3.8.30-canary.169', readme)
-        self.assertIn('сверьте контрольную сумму', readme)
-        self.assertIn('После установки Canary или Beta', readme)
-        self.assertIn('(Get-FileHash .\\Zapret2Manager-Setup-3.8.30-beta.179-x64.exe -Algorithm SHA256).Hash', readme)
-        self.assertIn('SHA256-3.8.30-beta.179.txt', readme)
+        update = readme.split('## Обновление', 1)[1].split('## Диагностика', 1)[0]
+        self.assertIn('https://github.com/Morkovkaya/Zaper/releases', update)
+        self.assertIn('самый новый **Windows Beta** или **Windows Canary**', update)
+        self.assertNotRegex(update, r'v?\d+\.\d+\.\d+-(?:canary|beta)\.\d+')
+        self.assertIn('Сравните полученное значение с первой строкой соответствующего файла', update)
+        self.assertIn('SHA256-<версия>.txt', update)
+        self.assertIn('Get-FileHash $installer.FullName -Algorithm SHA256', update)
+        self.assertIn('После установки Canary или Beta', update)
 
     def test_readme_support_link_uses_enabled_issue_tracker(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
