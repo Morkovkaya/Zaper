@@ -18,6 +18,16 @@ class WorkflowActionTests(unittest.TestCase):
         self.assertIn("Run-App \"$target\\app\\Zapret2Manager.exe\" '--check-runtime'",script)
         self.assertIn('runtime-package-test.txt',script)
 
+    def test_windows_ci_installs_canary_over_the_latest_stable_package(self):
+        root=Path(__file__).resolve().parents[2]
+        script=(root/'scripts'/'test-windows.ps1').read_text()
+        workflow=(root/'.github'/'workflows'/'build.yml').read_text()
+        self.assertIn('[string]$BaselineInstaller',script)
+        self.assertIn('Install-TestPackage $BaselineInstaller $target',script)
+        self.assertIn('Install-TestPackage $installer $target',script)
+        self.assertIn('Download latest stable Windows installer for upgrade regression',workflow)
+        self.assertIn('-BaselineInstaller "${{ steps.stable.outputs.path }}"',workflow)
+
     def test_artifact_and_checkout_actions_use_current_node_runtimes(self):
         workflow=(Path(__file__).resolve().parents[2]/'.github'/'workflows'/'build.yml').read_text()
         minimum_major={'checkout':7,'upload-artifact':7,'download-artifact':8}
