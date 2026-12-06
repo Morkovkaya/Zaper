@@ -76,6 +76,9 @@ class ChannelReleaseTests(unittest.TestCase):
             setup=(root/'installer/setup.iss').read_text()
             self.assertIn('AppVersion=3.8.30-canary.123',setup)
             self.assertIn('OutputBaseFilename=Zapret2Manager-Setup-3.8.30-canary.123-x64',setup)
+            self.assertIn('AppId={code:InstallerAppId}',setup)
+            self.assertIn("else Result := '{835F617D-7E48-4C26-B268-E5E20F504AB2}'",setup)
+            self.assertIn(r'DefaultDirName={commonappdata}\zapret2',setup)
             self.assertIn('AssemblyVersion("3.8.30.0")',(root/'src/AssemblyInfo.cs').read_text())
             self.assertIn("VERSION = APP_VERSION + '-linux.7-canary.123'",(root/'linux/zaper_version.py').read_text())
 
