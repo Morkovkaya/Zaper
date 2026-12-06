@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / 'scripts') not in sys.path:
     sys.path.insert(0, str(ROOT / 'scripts'))
-from release_notes import find_notes_start_tag
+from release_notes import find_notes_start_tag, user_change_section
 
 
 def metadata(root=ROOT):
@@ -55,7 +55,7 @@ def publish(directory, repo, commit, run=gh):
         checksum.write_text(hashlib.sha256(artifact.read_bytes()).hexdigest()+'  '+name+'\n')
         if not existing:
             create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--title', 'Zaper '+version,
-                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
+                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\n{user_change_section((ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))}\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
             start_tag = find_notes_start_tag(releases, platform, version)
             if start_tag:
                 create_args.extend(['--generate-notes', '--notes-start-tag', start_tag])

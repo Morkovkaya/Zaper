@@ -12,7 +12,7 @@ import urllib.request
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_notes import find_notes_start_tag
+from release_notes import find_notes_start_tag, user_change_section
 
 WINDOWS_VERSION = re.compile(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)')
 LINUX_VERSION = re.compile(r"VERSION\s*=\s*APP_VERSION\s*\+\s*'(-linux\.\d+)'\s*$", re.M)
@@ -154,8 +154,7 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
         start_tag = find_notes_start_tag(releases, platform.lower(), tag[1:], channel)
         notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата публикации (UTC): {published_at}\nКоммит: {commit}\n'
                  f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n' +
-                 ('Изменения: ниже приведён список коммитов от предыдущего выпуска этой платформы.\n' if start_tag else
-                  'Изменения: первый выпуск этой платформы; список коммитов не сформирован.\n') +
+                 user_change_section((Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text(encoding='utf-8')) + '\n' +
                  'Известные проблемы: предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')
         if not existing:
             create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--prerelease',

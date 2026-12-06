@@ -119,3 +119,6 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(len([call for call in calls if call[:2]==('release','create')]),1)
             create=next(call for call in calls if call[:2]==('release','create'))
             self.assertEqual(create[create.index('--notes-start-tag')+1],'v3.8.1-linux.6')
+            notes=create[create.index('--notes')+1]
+            self.assertIn('Изменения для пользователей:',notes)
+            self.assertIn('Восстановление runtime теперь сначала готовит файлы',notes)
