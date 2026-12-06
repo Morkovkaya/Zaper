@@ -51,7 +51,7 @@ for ($attempt = 1; $attempt -le 3; $attempt++) {
         Copy-Item $report ($report -replace '\.txt$', "-attempt-$attempt.txt")
         $text = Get-Content $report -Raw
         $failLines = @($text -split "`n" | Where-Object { $_ -match '^FAIL:' })
-        $knownTransient = $failLines.Count -eq 1 -and ($failLines[0] -match 'cancelled curl process cleaned up|exit=-1073741502')
+        $knownTransient = $failLines.Count -eq 1 -and ($failLines[0] -match 'cancelled curl process cleaned up|exit=-1073741502|exit=0xC0000142')
         if (!$knownTransient -or $attempt -eq 3) { throw }
         Write-Output "Retrying known runner race; original evidence retained (attempt $attempt)."
         Start-Sleep -Seconds 2

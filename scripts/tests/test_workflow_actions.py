@@ -18,6 +18,10 @@ class WorkflowActionTests(unittest.TestCase):
         self.assertIn("Run-App \"$target\\app\\Zapret2Manager.exe\" '--check-runtime'",script)
         self.assertIn('runtime-package-test.txt',script)
 
+    def test_windows_ci_retries_only_known_transient_engine_dll_initialization_failure(self):
+        script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
+        self.assertRegex(script,r"\$knownTransient\s*=.*(?:ошибка инициализации DLL|C0000142)")
+
     def test_windows_ci_installs_canary_over_the_latest_stable_package(self):
         root=Path(__file__).resolve().parents[2]
         script=(root/'scripts'/'test-windows.ps1').read_text()

@@ -111,7 +111,7 @@ public static class Core {
  }
  public static async Task Validate(string text,CancellationToken token) {
   string f=PathOf("native-check-"+Guid.NewGuid().ToString("N")+".txt");File.WriteAllText(f,"--dry-run\r\n--wf-dup-check=0\r\n"+text,Encoding.ASCII);
-  try {var r=await Run(PathOf("winws2.exe"),"@"+Path.GetFileName(f),token,workingDirectory:Root);if(r.Exit==unchecked((int)0xC0000142)){await Task.Delay(500,token);r=await Run(PathOf("winws2.exe"),"@"+Path.GetFileName(f),token,workingDirectory:Root);}if(r.Exit!=0){File.Copy(f,PathOf("native-last-rejected.txt"),true);throw new InvalidOperationException((r.Exit==unchecked((int)0xC0000142)?"Движок winws2 не запустился: ошибка инициализации DLL. Используйте «Проверить и исправить».":"winws2 отклонил конфигурацию (exit="+r.Exit+"):")+"\\n"+r.Output+r.Error);}}finally{File.Delete(f);}
+  try {var r=await Run(PathOf("winws2.exe"),"@"+Path.GetFileName(f),token,workingDirectory:Root);if(r.Exit==unchecked((int)0xC0000142)){await Task.Delay(500,token);r=await Run(PathOf("winws2.exe"),"@"+Path.GetFileName(f),token,workingDirectory:Root);}if(r.Exit!=0){File.Copy(f,PathOf("native-last-rejected.txt"),true);throw new InvalidOperationException((r.Exit==unchecked((int)0xC0000142)?"Движок winws2 не запустился: ошибка инициализации DLL (exit=0xC0000142). Используйте «Проверить и исправить».":"winws2 отклонил конфигурацию (exit="+r.Exit+"):")+"\\n"+r.Output+r.Error);}}finally{File.Delete(f);}
  }
  public static void Image(string text) {ConfigureService(Service,Quote(ServicePaths.Host)+" --engine-service "+Service);}
  public static void Startup(bool auto) {ConfigureService(Service,start:auto?2u:3u);}

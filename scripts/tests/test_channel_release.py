@@ -1,16 +1,29 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location('channel_release',Path(__file__).resolve().parents[1]/'channel_release.py')
 channel=importlib.util.module_from_spec(spec);spec.loader.exec_module(channel)
 
 
 class ChannelReleaseTests(unittest.TestCase):
+    def test_validate_canary_cli_passes_github_token_to_validator(self):
+        output = StringIO()
+        with patch.dict(os.environ, {'GH_TOKEN': 'fixture-token'}):
+            with patch.object(channel, 'validate_canary', return_value=True) as validate:
+                with redirect_stdout(output):
+                    channel.main(['validate-canary', '--repo', 'owner/repo', '--tag', 'v3.8.30-canary.123'])
+        validate.assert_called_once_with('owner/repo', 'v3.8.30-canary.123', 'fixture-token')
+        self.assertEqual(output.getvalue().strip(), 'true')
+
     def test_beta_source_requires_verified_windows_and_linux_canary_assets_from_same_commit(self):
         commit = 'a' * 40
         windows_tag = 'v3.8.30-canary.123'
