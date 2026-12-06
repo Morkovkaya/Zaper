@@ -4,6 +4,15 @@ import unittest
 
 
 class WorkflowActionTests(unittest.TestCase):
+    def test_windows_ci_runs_real_application_exclusion_regressions(self):
+        script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
+        for switch,report in (
+            ('--test-exclusions','exclusions.txt'),
+            ('--test-save-exclusions','save-exclusions.txt'),
+        ):
+            self.assertIn(switch,script, f'Windows CI must execute {switch}')
+            self.assertIn(report,script, f'Windows CI must retain {report} evidence')
+
     def test_artifact_and_checkout_actions_use_current_node_runtimes(self):
         workflow=(Path(__file__).resolve().parents[2]/'.github'/'workflows'/'build.yml').read_text()
         minimum_major={'checkout':7,'upload-artifact':7,'download-artifact':8}
