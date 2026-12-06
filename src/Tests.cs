@@ -46,6 +46,7 @@ public static class Tests {
  public static async Task<int> Run(string[] args){string report=args.Length>0?args[0]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tests","report.txt");string reference=args.Length>1?args[1]:"";bool live=args.Contains("--live");Directory.CreateDirectory(Path.GetDirectoryName(report));lines.Add("Zapret 2 native 3.2 — "+DateTime.Now.ToString("o"));var token=CancellationToken.None;var settings=Core.Load();string original=File.ReadAllText(Core.PathOf("manager-base.txt"));
   try{
    WindowPlacementRegression(Check);
+   Check(EngineService.ShouldRetryStartup(0,unchecked((int)0xC0000142))&&!EngineService.ShouldRetryStartup(1,unchecked((int)0xC0000142))&&!EngineService.ShouldRetryStartup(0,unchecked((int)0xC0000005)),"service retries only one transient winws2 DLL initialization failure");
   PackageServiceDiagnosticRegression(Check);
    UpdateErrorRegression(Check);
    await InstallTransactionRegression(Check);
