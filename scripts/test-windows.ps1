@@ -1,4 +1,4 @@
-param([string]$SourceRoot="")
+param([string]$SourceRoot="", [string]$BaselineInstaller="")
 $ErrorActionPreference = 'Stop'
 $root = if ($SourceRoot) { (Resolve-Path $SourceRoot).Path } else { Split-Path $PSScriptRoot -Parent }
 $payload = Join-Path $root 'build\payload'
@@ -88,8 +88,16 @@ finally {
 }
 $target = Join-Path $env:RUNNER_TEMP 'zapret2-installer-test'
 $installer = (Get-ChildItem "$root\dist\Zapret2Manager-Setup-*-x64.exe" | Select-Object -First 1).FullName
-$p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TESTMODE=1 /DIR=`"$target`" /LOG=`"$evidence\install.log`"" -Wait -PassThru
-if ($p.ExitCode -ne 0) { throw "Installer failed: $($p.ExitCode)" }
+function Install-TestPackage($package, $installRoot, $log) {
+    if (!(Test-Path -LiteralPath $package -PathType Leaf)) { throw "Installer not found: $package" }
+    $installArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TESTMODE=1 /DIR=`"$installRoot`" /LOG=`"$log`""
+    $p = Start-Process -FilePath $package -ArgumentList $installArgs -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "Installer failed ($($p.ExitCode)): $package`n$(Get-Content -LiteralPath $log -Tail 80 -ErrorAction SilentlyContinue)" }
+}
+if ($BaselineInstaller) {
+    Install-TestPackage $BaselineInstaller $target "$evidence\stable-baseline-install.log"
+}
+Install-TestPackage $installer $target "$evidence\canary-upgrade-install.log"
 if (!(Test-Path -LiteralPath (Join-Path $target 'runtime-sha256.json') -PathType Leaf)) {
     throw 'Installed package is missing runtime-sha256.json'
 }
@@ -117,4 +125,5 @@ if ($licenseResults -match '^FAIL:') { throw "Installed package is missing licen
 $uninstaller = Get-ChildItem "$target\uninstall\unins*.exe" | Select-Object -First 1
 $p = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Uninstaller failed: $($p.ExitCode)" }
-'PASS: isolated install, installed configuration checks and uninstall' | Set-Content "$evidence\installer-test.txt"
+$installEvidence = if ($BaselineInstaller) { 'PASS: isolated stable-to-current installer upgrade, runtime/configuration checks and uninstall' } else { 'PASS: isolated install, installed configuration checks and uninstall' }
+$installEvidence | Set-Content "$evidence\installer-test.txt"

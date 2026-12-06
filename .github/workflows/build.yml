@@ -35,6 +35,19 @@ jobs:
         with:
           ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || inputs.windows_ref || github.sha }}
           path: windows-source
+      - name: Download latest stable Windows installer for upgrade regression
+        id: stable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0 -or !$tag) { throw 'Could not find the latest stable Windows release' }
+          $asset = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[] | select(.name | test("^Zapret2Manager-Setup-.*-x64\\.exe$")) | .name'
+          if ($LASTEXITCODE -ne 0 -or !$asset) { throw 'Latest stable release is missing its Windows installer' }
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $asset --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download latest stable Windows installer' }
+          "path=$($env:RUNNER_TEMP)\$asset" | Add-Content $env:GITHUB_OUTPUT
       - name: Prepare preview version
         id: preview
         if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
@@ -51,7 +64,7 @@ jobs:
         run: ./windows-source/build.ps1 -InnoCompiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
       - name: Verify application and installer
         shell: powershell
-        run: ./scripts/test-windows.ps1 -SourceRoot windows-source
+        run: ./scripts/test-windows.ps1 -SourceRoot windows-source -BaselineInstaller "${{ steps.stable.outputs.path }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
