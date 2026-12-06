@@ -92,7 +92,8 @@ class ChannelReleaseTests(unittest.TestCase):
                     tag=args[2]
                     name=names[0] if tag.startswith('v3.8.30-') else names[1]
                     path=files[name]
-                    return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
+                    checksum=path.parent/f"SHA256-{tag[1:]}.txt"
+                    return json.dumps(dict(assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (path,checksum)]))
                 return json.dumps([[dict(tag_name='v3.8.29',draft=False,prerelease=False),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]]) if args[0]=='api' else ''
             result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh)
             self.assertEqual(result,['v3.8.30-beta.124','v3.8.1-linux.7-beta.124'])
@@ -123,6 +124,31 @@ class ChannelReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):channel.publish(temp,'owner/repo','commit','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
         self.assertFalse(any(call[:2]==('release','create') for call in calls))
 
+    def test_preview_requires_uploaded_checksum_asset_digest_before_publishing(self):
+        calls=[];versions=('3.8.30-beta.124','3.8.1-linux.7-beta.124')
+        names=(f'Zapret2Manager-Setup-{versions[0]}-x64.exe',f'Zaper-{versions[1]}-universal.tar.gz')
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);files={}
+            for name in names:
+                path=root/name;path.write_bytes(name.encode());files[name]=path
+            def gh(*args):
+                calls.append(args)
+                if args[0]=='api':return json.dumps([[dict(tag_name='v3.8.29',draft=False,prerelease=False),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]])
+                if args[:2]==('release','view'):
+                    version=args[2][1:]
+                    artifact=files[next(name for name in files if version in name)]
+                    checksum=artifact.parent/f'SHA256-{version}.txt'
+                    checksum_digest='sha256:'+'0'*64 if version==versions[1] else 'sha256:'+hashlib.sha256(checksum.read_bytes()).hexdigest()
+                    return json.dumps(dict(assets=[
+                        dict(name=artifact.name,size=artifact.stat().st_size,digest='sha256:'+hashlib.sha256(artifact.read_bytes()).hexdigest()),
+                        dict(name=checksum.name,size=checksum.stat().st_size,digest=checksum_digest),
+                    ]))
+                return ''
+            with self.assertRaisesRegex(ValueError,'SHA256-'):
+                channel.publish(root,'owner/repo','commit-sha','beta',124,*versions,gh)
+        self.assertFalse(any(call[:2]==('release','edit') for call in calls),
+                         'preview releases remain drafts unless binary and checksum assets verify')
+
     def test_preview_platforms_remain_drafts_until_both_assets_are_verified(self):
         calls=[]
         with tempfile.TemporaryDirectory() as temp:
@@ -136,7 +162,8 @@ class ChannelReleaseTests(unittest.TestCase):
                     raise RuntimeError('fixture: Linux upload could not be verified')
                 if args[:2]==('release','view'):
                     path=files[names[0]]
-                    return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
+                    checksum=path.parent/'SHA256-3.8.30-canary.1.txt'
+                    return json.dumps(dict(assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (path,checksum)]))
                 return '[]' if args[0]=='api' else ''
             with self.assertRaisesRegex(RuntimeError,'Linux upload could not be verified'):
                 channel.publish(root,'owner/repo','commit-sha','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
@@ -166,7 +193,8 @@ class ChannelReleaseTests(unittest.TestCase):
                 if args[:2]==('release','upload'):return ''
                 if args[:2]==('release','view'):
                     path=files[names[0] if args[2].startswith('v3.8.30-') else names[1]]
-                    return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
+                    checksum=path.parent/f"SHA256-{args[2][1:]}.txt"
+                    return json.dumps(dict(assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (path,checksum)]))
                 if args[:2]==('release','edit'):
                     if args[2].startswith('v3.8.1-linux.') and fail_linux_edit:
                         fail_linux_edit=False

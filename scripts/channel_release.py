@@ -165,10 +165,12 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
             run(*create_args)
         run('release', 'upload', tag, str(artifact), str(checksum), '--repo', repo, '--clobber')
         assets = json.loads(run('release', 'view', tag, '--repo', repo, '--json', 'assets'))['assets']
-        expected = 'sha256:' + hashlib.sha256(artifact.read_bytes()).hexdigest()
-        received = next((item for item in assets if item['name'] == artifact.name), None)
-        if not received or received.get('digest') != expected or received.get('size') != artifact.stat().st_size:
-            raise ValueError('Uploaded preview artifact digest/size mismatch: ' + artifact.name)
+        for expected_path in (artifact, checksum):
+            expected = 'sha256:' + hashlib.sha256(expected_path.read_bytes()).hexdigest()
+            received = next((item for item in assets if item['name'] == expected_path.name), None)
+            if (not received or received.get('digest') != expected or
+                    received.get('size') != expected_path.stat().st_size):
+                raise ValueError('Uploaded preview artifact digest/size mismatch: ' + expected_path.name)
         staged.append((platform, tag))
     # Keep both platform releases as drafts until every artifact has uploaded
     # and its server-side digest/size has been checked.
