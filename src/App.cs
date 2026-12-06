@@ -33,7 +33,7 @@ static class Program {
   if(args.Length>0&&args[0]=="--test-canonical-helper"){Core.Service="zapret2-repair-test";Exclusions.ServiceName="zapret2-repair-helper-test";Exclusions.Testing=true;Exclusions.Ensure().GetAwaiter().GetResult();return 0;}
   if(args.Contains("--engine-service")){System.ServiceProcess.ServiceBase.Run(new EngineService(args.Length>1?args[1]:"zapret2"));return 0;}
   if(args.Contains("--prepare-package")){Package.Prepare();return 0;}
-  if(args.Contains("--exclusion-service")){if(args.Length>1)Exclusions.ServiceName=args[1];ExclusionWorker.TestMode=Exclusions.ServiceName.EndsWith("-test",StringComparison.OrdinalIgnoreCase);System.ServiceProcess.ServiceBase.Run(new ExclusionService());return 0;}
+  if(args.Contains("--exclusion-service")){if(args.Length>1)Exclusions.ServiceName=args[1];ExclusionWorker.TestMode=Exclusions.ServiceName.EndsWith("-test",StringComparison.OrdinalIgnoreCase);ExclusionWorker.TestConfiguredFilter=Exclusions.ServiceName.EndsWith("-capture-test",StringComparison.OrdinalIgnoreCase);System.ServiceProcess.ServiceBase.Run(new ExclusionService());return 0;}
   if(args.Contains("--exclusion-worker")){ExclusionWorker.TestMode=true;using(var stop=new CancellationTokenSource()){if(args.Length>1)stop.CancelAfter(int.Parse(args[1]));ExclusionWorker.Run(stop.Token);}return 0;}
   if(args.Contains("--test-exclusions")){return ExclusionTests.Run(args[1]).GetAwaiter().GetResult();}
   if(args.Contains("--exclusion-probe")){ExclusionTests.SendProbe();return 0;}
