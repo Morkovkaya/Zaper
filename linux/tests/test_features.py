@@ -124,6 +124,12 @@ class PersistenceTests(unittest.TestCase):
             service.assert_not_called()
         self.assertFalse(launch.exists())
 
+    def test_release_channel_preference_persists_and_rejects_unknown_values(self):
+        prefs = preferences.Preferences(update_channel='beta')
+        preferences.save(prefs, self.root)
+        self.assertEqual(preferences.load(self.root).update_channel, 'beta')
+        with self.assertRaises(ValueError): preferences.Preferences(update_channel='nightly').validate()
+
     def test_launch_preferences_roll_back_autostart_if_save_fails(self):
         prefs = preferences.Preferences(panel_autostart=True)
         preferences.save(prefs, self.root)
@@ -183,9 +189,9 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(state.IP_OVERLAY.read_text(), '192.0.2.0/24\n')
 
     def test_diagnostics_redacts_secrets_and_home_paths(self):
-        text = 'secret=privateValue\npassword=privatePassword\nAuthorization: Bearer privateToken\n{"token":"jsonSecret"}\n/home/Alice/folder\n'
+        text = 'secret=privateValue\npassword=privatePassword\nAuthorization: Bearer privateToken\n{"token":"jsonSecret"}\nProxy: http://proxyuser:proxyPassword@proxy.example:10809\n/home/Alice/folder\n'
         result = state.redact(text)
-        for secret in ('privateValue', 'privatePassword', 'privateToken', 'jsonSecret', 'Alice'):
+        for secret in ('privateValue', 'privatePassword', 'privateToken', 'jsonSecret', 'proxyuser', 'proxyPassword', 'Alice'):
             self.assertNotIn(secret, result)
         with patch.object(zm, 'diagnostics', return_value={'path': '/home/Alice/code'}), patch.object(maintenance.shutil, 'which', return_value=None):
             archive = maintenance.diagnostics_zip()

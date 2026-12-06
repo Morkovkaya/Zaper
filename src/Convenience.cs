@@ -37,6 +37,15 @@ public static class WindowPlacement {
  }
 }
 public class SavedProfile {public string Name;public Settings Settings;public string[] Applications;public bool ExclusionsEnabled;}
+internal sealed class RepairFileBatch:IDisposable {
+ sealed class AppliedFile {public string Destination,Backup;public bool Existed;}
+ readonly string root;readonly List<AppliedFile> applied=new List<AppliedFile>();bool rolledBack,complete,rollbackFailed;
+ public RepairFileBatch(string root){this.root=Path.GetFullPath(root);Directory.CreateDirectory(this.root);}
+ public void Apply(IEnumerable<Tuple<string,string>> changes){try{int index=0;foreach(var change in changes){string staged=Path.GetFullPath(change.Item1),destination=Path.GetFullPath(change.Item2);Directory.CreateDirectory(Path.GetDirectoryName(destination));var item=new AppliedFile {Destination=destination,Existed=File.Exists(destination)};if(item.Existed){item.Backup=Path.Combine(root,"backup-"+(index++).ToString("D5"));File.Replace(staged,destination,item.Backup);}else File.Move(staged,destination);applied.Add(item);}}catch(Exception error){try{Rollback();}catch(Exception rollback){throw new AggregateException("Замена runtime остановлена; не удалось полностью восстановить прежние файлы.",error,rollback);}throw;}}
+ public void Rollback(){if(complete||rolledBack)return;var errors=new List<Exception>();for(int i=applied.Count-1;i>=0;i--){var item=applied[i];try{if(item.Existed){if(File.Exists(item.Backup)){if(File.Exists(item.Destination))File.Replace(item.Backup,item.Destination,null);else File.Move(item.Backup,item.Destination);}}else if(File.Exists(item.Destination))File.Delete(item.Destination);}catch(Exception e){errors.Add(e);}}rolledBack=true;if(errors.Count>0){rollbackFailed=true;throw new AggregateException("Не удалось откатить все заменённые runtime файлы.",errors);}}
+ public void Complete(){complete=true;}
+ public void Dispose(){if(!complete&&!rolledBack)try{Rollback();}catch{}if(!rollbackFailed&&Directory.Exists(root))try{Directory.Delete(root,true);}catch{}}
+}
 public static class Convenience {
  public static string LaunchTaskName="Zapret2Manager-"+WindowsIdentity.GetCurrent().User.Value;
  public static void SaveLaunchSettings(UiPreferences preferences,bool autoStart){
@@ -59,30 +68,34 @@ public static class Convenience {
   Core.Guard();var backup=File.Exists(Core.PathOf("config.txt"))&&File.Exists(Core.PathOf("manager-base.txt"))?Core.Backup():null;
   bool running=Core.State()=="Running";string archive=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"repair-runtime.zip");
   if(!File.Exists(archive))throw new FileNotFoundException("Встроенная копия восстановления отсутствует. Запустите полный установщик.");
-  var changed=new List<string>();
-  try{
-   using(var zip=ZipFile.OpenRead(archive)){
-    var manifestEntry=zip.GetEntry("runtime-sha256.json");if(manifestEntry==null)throw new Exception("В копии восстановления нет контрольных сумм");
-    Dictionary<string,string> hashes;using(var reader=new StreamReader(manifestEntry.Open()))hashes=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,string>>(reader.ReadToEnd());
-    // Verify the archive before stopping or changing any runtime files.
-    foreach(var item in zip.Entries)SafeDestination(Core.Root,item.FullName);
-    foreach(var h in hashes){var entry=zip.GetEntry(h.Key.Replace('\\','/'));if(entry==null)throw new Exception("Копия восстановления неполная: "+h.Key);using(var sha=System.Security.Cryptography.SHA256.Create())using(var stream=entry.Open()){if(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","")!=h.Value)throw new Exception("Повреждена копия восстановления: "+h.Key);}}
-    if(Core.State()!="NotInstalled")Core.Control("Off");else Exclusions.Stop();
-    foreach(var entry in zip.Entries){token.ThrowIfCancellationRequested();if(string.IsNullOrEmpty(entry.Name))continue;string destination=SafeDestination(Core.Root,entry.FullName);bool immutable=hashes.ContainsKey(entry.FullName.Replace('/','\\'))||entry.FullName=="runtime-sha256.json";
-     if(!immutable&&File.Exists(destination))continue;
-     if(File.Exists(destination)){using(var a=entry.Open())using(var b=File.OpenRead(destination))using(var sha=System.Security.Cryptography.SHA256.Create()){if(sha.ComputeHash(a).SequenceEqual(sha.ComputeHash(b)))continue;}}
-     Directory.CreateDirectory(Path.GetDirectoryName(destination));entry.ExtractToFile(destination,true);changed.Add(entry.FullName);
+  string configPath=Core.PathOf("config.txt");byte[] oldConfig=File.Exists(configPath)?File.ReadAllBytes(configPath):null;
+  string transactionRoot=Path.Combine(Core.Root,".zaper-repair-"+Guid.NewGuid().ToString("N"));
+  using(var batch=new RepairFileBatch(transactionRoot)){
+   var changes=new List<Tuple<string,string>>();
+   try{
+    using(var zip=ZipFile.OpenRead(archive)){
+     var manifestEntry=zip.GetEntry("runtime-sha256.json");if(manifestEntry==null)throw new Exception("В копии восстановления нет контрольных сумм");
+     Dictionary<string,string> hashes;using(var reader=new StreamReader(manifestEntry.Open()))hashes=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,string>>(reader.ReadToEnd());if(hashes==null)throw new Exception("Некорректный список контрольных сумм в копии восстановления");
+     var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);foreach(var item in zip.Entries){SafeDestination(Core.Root,item.FullName);if(!seen.Add(item.FullName))throw new Exception("Повторный путь в копии восстановления: "+item.FullName);}
+     // Verify the archive before stopping the service or staging any runtime file.
+     foreach(var h in hashes){var entry=zip.GetEntry(h.Key.Replace('\\','/'));if(entry==null||string.IsNullOrEmpty(entry.Name))throw new Exception("Копия восстановления неполная: "+h.Key);using(var sha=System.Security.Cryptography.SHA256.Create())using(var stream=entry.Open()){if(!string.Equals(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-",""),h.Value,StringComparison.OrdinalIgnoreCase))throw new Exception("Повреждена копия восстановления: "+h.Key);}}
+     foreach(var entry in zip.Entries){token.ThrowIfCancellationRequested();if(string.IsNullOrEmpty(entry.Name))continue;string destination=SafeDestination(Core.Root,entry.FullName);bool immutable=hashes.ContainsKey(entry.FullName.Replace('/','\\'))||entry.FullName=="runtime-sha256.json";
+      if(!immutable&&File.Exists(destination))continue;
+      if(File.Exists(destination)){using(var a=entry.Open())using(var b=File.OpenRead(destination))using(var sha=System.Security.Cryptography.SHA256.Create()){if(sha.ComputeHash(a).SequenceEqual(sha.ComputeHash(b)))continue;}}
+      string staged=SafeDestination(Path.Combine(transactionRoot,"staged"),entry.FullName);Directory.CreateDirectory(Path.GetDirectoryName(staged));using(var input=entry.Open())using(var output=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))input.CopyTo(output);changes.Add(Tuple.Create(staged,destination));
+     }
     }
-   }
-   Core.Preflight();var text=Core.Build(Core.Load());await Core.Validate(text,token);File.WriteAllText(Core.PathOf("config.txt"),text+"\r\n",Encoding.ASCII);
-   await Exclusions.Ensure();
-   if(Core.State()=="NotInstalled")await Core.Install(token);else if(running)Core.Control("On");
-   return "Проверка пройдена. Восстановлено файлов: "+changed.Count+". Конфигурация проверена, службы настроены. "+(backup==null?"":"Копия настроек сохранена в истории.");
-  }catch{if(running&&Core.State()!="Running"){try{Core.Control("On");}catch{}}throw;}
+    token.ThrowIfCancellationRequested();if(Core.State()!="NotInstalled")Core.Control("Off");else Exclusions.Stop();
+    batch.Apply(changes);
+    Core.Preflight();var text=Core.Build(Core.Load());await Core.Validate(text,token);Core.AtomicWriteText(configPath,text+"\r\n",Encoding.ASCII);
+    await Exclusions.Ensure();if(Core.State()=="NotInstalled")await Core.Install(token);else if(running)Core.Control("On");
+    batch.Complete();return "Проверка пройдена. Восстановлено файлов: "+changes.Count+". Конфигурация проверена, службы настроены. "+(backup==null?"":"Копия настроек сохранена в истории.");
+   }catch(Exception error){var rollbackErrors=new List<Exception>();try{batch.Rollback();}catch(Exception e){rollbackErrors.Add(e);}try{if(oldConfig==null){if(File.Exists(configPath))File.Delete(configPath);}else Core.AtomicWrite(configPath,oldConfig);}catch(Exception e){rollbackErrors.Add(e);}if(rollbackErrors.Count==0&&running&&Core.State()!="Running")try{Core.Control("On");}catch(Exception e){rollbackErrors.Add(e);}if(rollbackErrors.Count>0)throw new AggregateException("Восстановление не завершилось; часть исходного состояния восстановить не удалось.",new[]{error}.Concat(rollbackErrors));throw;}
+  }
  }
  public static string SafeDestination(string root,string relative){string prefix=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;string full=Path.GetFullPath(Path.Combine(root,relative.Replace('/',Path.DirectorySeparatorChar)));if(!full.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))throw new Exception("Недопустимый путь в архиве");return full;}
  public static string Redact(string text){
-  text=text.Replace(Core.Root,"[INSTALL]");text=Regex.Replace(text,@"(?i)[A-Z]:\\Users\\[^\\\s""<>]+","[USER]");
+  text=text.Replace(Core.Root,"[INSTALL]");text=Regex.Replace(text,@"(?i)[A-Z]:\\Users\\[^\\/""<>\r\n]+","[USER]");
   text=Regex.Replace(text,@"(?im)(authorization\s*:\s*)[^\r\n]+","$1[REDACTED]");
   text=Regex.Replace(text,@"(?i)([a-z][a-z0-9+.-]*://)[^/\s@]+@","$1[REDACTED]@");
   return Regex.Replace(text,@"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[""']?\s*[=:]\s*)(?:""[^""\r\n]*""|[^\s,;]+)","$1[REDACTED]");

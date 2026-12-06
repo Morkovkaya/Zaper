@@ -20,8 +20,14 @@ static class Program {
   if(args.Length>1&&args[0]=="--test-install-transaction"){return Tests.RunInstallTransactionTest(args[1]).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--test-strategy-regression"){return Tests.RunFlowsealStrategyRegression(args[1]);}
   if(args.Length>1&&args[0]=="--test-about-consolidation"){return Tests.RunAboutConsolidationTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-update-channels"){return Tests.RunUpdateChannelTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-atomic-write"){return Tests.RunAtomicWriteTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-discord-voice-profile"){return Tests.RunDiscordVoiceProfileTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-hosts-save"){return Tests.RunHostsSaveTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-quick-udp"){return Tests.RunQuickUdpTest(args[1]).GetAwaiter().GetResult();}
+  if(args.Length>1&&args[0]=="--test-relay"){return Tests.RunRelayTest(args[1]).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--test-convenience"){return ConvenienceTests.Run(args[1],args.Contains("--integration")).GetAwaiter().GetResult();}
+  if(args.Length>1&&args[0]=="--test-repair-batch"){return ConvenienceTests.RunRepairBatchTest(args[1]);}
   if(args.Length>1&&args[0]=="--prepare-target"){Core.Root=Path.GetFullPath(args[1]);if(Directory.Exists(Core.Root))Package.Prepare();return 0;}
   if(args.Length>1&&args[0]=="--test-save-exclusions"){return SaveExclusionTests.Run(args[1]).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--repair-check"){return RepairTests.Run(args[1]).GetAwaiter().GetResult();}
@@ -29,7 +35,7 @@ static class Program {
   if(args.Length>0&&args[0]=="--test-canonical-helper"){Core.Service="zapret2-repair-test";Exclusions.ServiceName="zapret2-repair-helper-test";Exclusions.Testing=true;Exclusions.Ensure().GetAwaiter().GetResult();return 0;}
   if(args.Contains("--engine-service")){System.ServiceProcess.ServiceBase.Run(new EngineService(args.Length>1?args[1]:"zapret2"));return 0;}
   if(args.Contains("--prepare-package")){Package.Prepare();return 0;}
-  if(args.Contains("--exclusion-service")){if(args.Length>1)Exclusions.ServiceName=args[1];ExclusionWorker.TestMode=Exclusions.ServiceName.EndsWith("-test",StringComparison.OrdinalIgnoreCase);System.ServiceProcess.ServiceBase.Run(new ExclusionService());return 0;}
+  if(args.Contains("--exclusion-service")){if(args.Length>1)Exclusions.ServiceName=args[1];ExclusionWorker.TestMode=Exclusions.ServiceName.EndsWith("-test",StringComparison.OrdinalIgnoreCase);ExclusionWorker.TestConfiguredFilter=Exclusions.ServiceName.EndsWith("-capture-test",StringComparison.OrdinalIgnoreCase);System.ServiceProcess.ServiceBase.Run(new ExclusionService());return 0;}
   if(args.Contains("--exclusion-worker")){ExclusionWorker.TestMode=true;using(var stop=new CancellationTokenSource()){if(args.Length>1)stop.CancelAfter(int.Parse(args[1]));ExclusionWorker.Run(stop.Token);}return 0;}
   if(args.Contains("--test-exclusions")){return ExclusionTests.Run(args[1]).GetAwaiter().GetResult();}
   if(args.Contains("--exclusion-probe")){ExclusionTests.SendProbe();return 0;}
@@ -65,7 +71,7 @@ public class MainForm:Form {
   };
   page("Главная");
   Add(new Label {Text="Включайте zapret и выбирайте режим для игр и Discord.",Height=28,ForeColor=UiTheme.Muted});
-  var summary=new FlowLayoutPanel {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=UiTheme.Surface,Padding=new Padding(14,6,12,6)}; status.Height=40;strategy.Height=28;context.Height=27;foreach(var label in new[]{status,strategy,context}){label.Width=580;label.Margin=new Padding(0);summary.Controls.Add(label);}Add(summary);
+  var summary=new FlowLayoutPanel {Name="connectionSummary",AutoSize=false,Height=114,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=UiTheme.Surface,Padding=new Padding(14,6,12,6)};status.Height=40;strategy.Height=28;context.Height=27;foreach(var label in new[]{status,strategy,context}){label.Width=580;label.Margin=new Padding(0);summary.Controls.Add(label);}summary.SizeChanged+=(s,e)=>{foreach(Control c in summary.Controls)c.Width=Math.Max(350,summary.ClientSize.Width-summary.Padding.Horizontal);};Add(summary);
   serviceAction=Button("Включить zapret",ServiceAction);serviceAction.Name="primary";Row(serviceAction);
   Header("Быстрый доступ");
   Row(Button("Профили подключения",()=>new ProfileForm().Show(this)));
@@ -111,7 +117,7 @@ public class MainForm:Form {
   Row(Button("Обновить список IP",()=>Do(async tk=>Log(await Core.UpdateIPs(tk)))),Button("Hosts",()=>new HostsForm().Show(this),false));
   Row(Button("Обновление движка",()=>Do(async tk=>Log(await Core.Updates()))));
   Header("Защита исходящей скорости через прокси");
-  Add(new Label {Text="Лимит полезен только при активном системном прокси. Скорость задаётся отдельно.",Height=42,ForeColor=UiTheme.Muted});
+  Add(new Label {Text="Лимит полезен только при активном системном прокси. Повторное включение применяет выбранную скорость и перезапускает ограничитель.",Height=42,ForeColor=UiTheme.Muted});
   Row(Label("Скорость"),rate,Label("Мбит/с"),Button("Включить лимит",Protect),Button("Снять лимит",()=>Do(tk=>{Relay.Off();Log("Исходный proxy восстановлен");return Task.FromResult(0);})));uploadRow=panel.Controls[panel.Controls.Count-1];
   var removeServiceButton=Button("Удалить службу",()=>OnConfirmed(()=>MessageBox.Show(this,"Служба zapret будет остановлена и удалена. Файлы программы и настройки останутся.","Удаление службы",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2),()=>Do(async tk=>{await Core.Remove(tk);Log("Служба удалена; файлы сохранены");})));removeServiceButton.AccessibleDescription="Перед удалением службы приложение запросит подтверждение. Файлы программы и настройки сохраняются.";tooltips.SetToolTip(removeServiceButton,removeServiceButton.AccessibleDescription);Row(removeServiceButton);
   panel=maintenancePage;

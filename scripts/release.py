@@ -8,6 +8,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / 'scripts') not in sys.path:
+    sys.path.insert(0, str(ROOT / 'scripts'))
+from release_notes import find_notes_start_tag
 
 
 def metadata(root=ROOT):
@@ -32,11 +35,11 @@ def gh(*args):
 
 def publish(directory, repo, commit, run=gh):
     versions = metadata()
-    published = []
+    pages = json.loads(run('api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
+    releases = [item for page in pages for item in page]
+    staged = []
     for platform in ('windows', 'linux'):
         version = versions[platform]; tag = 'v'+version
-        pages = json.loads(run('api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
-        releases = [item for page in pages for item in page]
         existing = next((item for item in releases if item['tag_name']==tag), None)
         if existing and not existing['draft']:
             print(f'{tag} already published; leaving it unchanged')
@@ -51,15 +54,28 @@ def publish(directory, repo, commit, run=gh):
         checksum = artifact.parent/f'SHA256-{version}.txt'
         checksum.write_text(hashlib.sha256(artifact.read_bytes()).hexdigest()+'  '+name+'\n')
         if not existing:
-            run('release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--generate-notes', '--title', 'Zaper '+version,
-                '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.')
+            create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--title', 'Zaper '+version,
+                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
+            start_tag = find_notes_start_tag(releases, platform, version)
+            if start_tag:
+                create_args.extend(['--generate-notes', '--notes-start-tag', start_tag])
+            run(*create_args)
         run('release', 'upload', tag, str(artifact), str(checksum), '--repo', repo, '--clobber')
-        # Assert the server received precisely the tested artifact before making it visible.
+        # Verify both the tested binary/package and its checksum sidecar before
+        # either platform's stable release is made visible.
         assets = json.loads(run('release', 'view', tag, '--repo', repo, '--json', 'assets'))['assets']
-        received = next((item for item in assets if item['name']==name), None)
-        expected = 'sha256:'+hashlib.sha256(artifact.read_bytes()).hexdigest()
-        if not received or received.get('digest')!=expected or received.get('size')!=artifact.stat().st_size:
-            raise ValueError('Uploaded artifact digest/size mismatch: '+name)
+        for expected_path in (artifact, checksum):
+            received = next((item for item in assets if item['name']==expected_path.name), None)
+            expected = 'sha256:'+hashlib.sha256(expected_path.read_bytes()).hexdigest()
+            if (not received or received.get('digest')!=expected or
+                    received.get('size')!=expected_path.stat().st_size):
+                raise ValueError('Uploaded artifact digest/size mismatch: '+expected_path.name)
+        staged.append((tag, platform, version))
+
+    # Do not expose a partial stable release if the other platform failed to
+    # build, upload, or verify. A retry can safely finish any existing draft.
+    published = []
+    for tag, platform, version in staged:
         # Older Windows versions use releases/latest; a Linux-only release must not take it over.
         latest = platform=='windows'
         if latest:

@@ -2,6 +2,7 @@
 """Build a universal tarball from a pinned official engine release."""
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 import shutil
@@ -20,6 +21,42 @@ HASHES = {
 }
 # Pin the complete archive too: Lua is executed as root, not just the engine.
 ARCHIVE_SHA256 = 'fbd2c39941eea436dce5df4ab51fd19163f31d6b6b49131195400cc552fe77ff'
+REQUIRED_LICENSES = (
+    'LICENSE',
+    'THIRD_PARTY_NOTICES.md',
+    'runtime/licenses/curl.txt',
+    'runtime/licenses/Cygwin.html',
+    'runtime/licenses/Flowseal-wssize-MIT.txt',
+    'runtime/licenses/nghttp2.txt',
+    'runtime/licenses/nghttp3.txt',
+    'runtime/licenses/OpenSSL.txt',
+    'runtime/licenses/SOURCES.txt',
+    'runtime/licenses/WinDivert.txt',
+    'runtime/licenses/zapret2.txt',
+)
+
+
+def validate_bundle_archive(path):
+    """Fail packaging unless the distributable archive carries its legal notices."""
+    bundle = BUNDLE_NAME
+    source_name = f'{bundle}/zapret2-{VERSION}-source.tar.gz'
+    with tarfile.open(path, 'r:gz') as archive:
+        members = {member.name: member for member in archive.getmembers()}
+        for relative in REQUIRED_LICENSES:
+            member = members.get(f'{bundle}/{relative}')
+            if member is None or not member.isfile() or member.size <= 0:
+                raise ValueError('Linux bundle is missing required license file: ' + relative)
+        source_member = members.get(source_name)
+        if source_member is None or not source_member.isfile() or source_member.size <= 0:
+            raise ValueError('Linux bundle is missing the matching zapret2 source archive')
+        source_data = archive.extractfile(source_member).read()
+    try:
+        with tarfile.open(fileobj=io.BytesIO(source_data), mode='r:gz') as source:
+            upstream_license = source.getmember(f'zapret2-{VERSION}/docs/LICENSE.txt')
+            if not upstream_license.isfile() or upstream_license.size <= 0:
+                raise ValueError('empty upstream zapret2 license')
+    except (KeyError, OSError, tarfile.TarError, ValueError) as error:
+        raise ValueError('Bundled zapret2 source archive is missing docs/LICENSE.txt') from error
 
 
 def package(archive, output):
@@ -63,6 +100,7 @@ def package(archive, output):
         result = output / (dest.name + '-universal.tar.gz')
         with tarfile.open(result, 'w:gz') as tar:
             tar.add(dest, arcname=dest.name)
+        validate_bundle_archive(result)
         print(result)
         return dest
 

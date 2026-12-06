@@ -6,25 +6,26 @@ $evidence = Join-Path $root 'build\evidence'
 New-Item -ItemType Directory $evidence -Force | Out-Null
 function Run-App($exe, $arguments) {
     # Do not let diagnostics from a prior invocation be mistaken for this run.
-    $staleError = Join-Path $payload 'package-error.txt'
+    $appRoot = Split-Path (Split-Path $exe -Parent) -Parent
+    $staleError = Join-Path $appRoot 'package-error.txt'
     if (Test-Path $staleError) { Remove-Item -LiteralPath $staleError -Force }
     Write-Output "RUN: $arguments"
     $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
     if (!$p.WaitForExit(180000)) {
         Stop-Process -Id $p.Id -Force
-        Get-ChildItem $payload -Recurse -Filter '*error*.txt' | ForEach-Object { Get-Content $_.FullName }
+        Get-ChildItem $appRoot -Recurse -Filter '*error*.txt' | ForEach-Object { Get-Content $_.FullName }
         throw "Application timed out: $arguments"
     }
     $p.Refresh()
     Write-Output "EXIT: $($p.ExitCode)"
     if ($p.ExitCode -ne 0) {
         foreach ($report in @('package-error.txt', 'package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
-            $path = Join-Path $payload $report
+            $path = Join-Path $appRoot $report
             if (Test-Path $path) { Write-Output "--- $report ---"; Get-Content $path -Tail 100 }
         }
         if ($arguments -match '--ui-test') {
             foreach ($report in @('ui-test.txt', 'layout-test.txt', 'tray-test.txt')) {
-                $path = Join-Path $payload "app\tests\$report"
+                $path = Join-Path $appRoot "app\tests\$report"
                 if (Test-Path $path) { Write-Output "--- $report ---"; Get-Content $path }
             }
         }
@@ -58,15 +59,22 @@ for ($attempt = 1; $attempt -le 3; $attempt++) {
 }
 }
 Run-Suite $app '--self-test' "$evidence\self-test.txt"
+Run-Suite $app '--test-atomic-write' "$evidence\atomic-write.txt"
+Run-Suite $app '--test-discord-voice-profile' "$evidence\discord-voice-profile.txt"
+Run-Suite $app '--test-hosts-save' "$evidence\hosts-save.txt"
+Run-Suite $app '--test-exclusions' "$evidence\exclusions.txt"
+Run-Suite $app '--test-save-exclusions' "$evidence\save-exclusions.txt"
 Run-Suite $app '--test-about-consolidation' "$evidence\update-actions-test.txt"
+Run-Suite $app '--test-update-channels' "$evidence\update-channels-test.txt"
 New-Item -ItemType Directory "$payload\app\tests" -Force | Out-Null
 Run-App $app '--ui-test'
 Copy-Item "$payload\app\tests\*" $evidence -Force
-foreach ($report in @('self-test.txt', 'update-actions-test.txt', 'ui-test.txt', 'tray-test.txt')) {
+foreach ($report in @('self-test.txt', 'atomic-write.txt', 'discord-voice-profile.txt', 'hosts-save.txt', 'exclusions.txt', 'save-exclusions.txt', 'update-actions-test.txt', 'update-channels-test.txt', 'ui-test.txt', 'tray-test.txt')) {
     $text = Get-Content (Join-Path $evidence $report) -Raw
     if ($text -match '(?m)^FAIL:' -or $text -notmatch 'PASS') { throw "Failed report: $report`n$text" }
 }
 Run-Suite $app '--test-convenience' "$evidence\convenience.txt" '--integration'
+Run-Suite $app '--test-repair-batch' "$evidence\repair-batch.txt"
 foreach ($report in @('package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
     $path = Join-Path $payload $report
     if (Test-Path $path) { Remove-Item -LiteralPath $path -Force }
@@ -82,7 +90,30 @@ $target = Join-Path $env:RUNNER_TEMP 'zapret2-installer-test'
 $installer = (Get-ChildItem "$root\dist\Zapret2Manager-Setup-*-x64.exe" | Select-Object -First 1).FullName
 $p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TESTMODE=1 /DIR=`"$target`" /LOG=`"$evidence\install.log`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Installer failed: $($p.ExitCode)" }
+if (!(Test-Path -LiteralPath (Join-Path $target 'runtime-sha256.json') -PathType Leaf)) {
+    throw 'Installed package is missing runtime-sha256.json'
+}
+$runtimeReport = Join-Path $evidence 'runtime-package-test.txt'
+try {
+    Run-App "$target\app\Zapret2Manager.exe" '--check-runtime'
+    'PASS: installed runtime files exist and match runtime-sha256.json' | Set-Content -LiteralPath $runtimeReport
+} catch {
+    $runtimeError = Join-Path $target 'package-error.txt'
+    if (Test-Path -LiteralPath $runtimeError) { Get-Content -LiteralPath $runtimeError }
+    "FAIL: installed runtime preflight: $($_.Exception.Message)" | Set-Content -LiteralPath $runtimeReport
+    throw
+}
 Run-Suite "$target\app\Zapret2Manager.exe" '--package-check' "$evidence\installed-check.txt"
+$licenseRoot = Join-Path $target 'licenses'
+$requiredLicenses = @('Zapret2Manager-MIT.txt', 'zapret2.txt', 'WinDivert.txt', 'Cygwin.html', 'curl.txt', 'OpenSSL.txt', 'nghttp2.txt', 'nghttp3.txt', 'Flowseal-wssize-MIT.txt', 'SOURCES.txt')
+$licenseResults = foreach ($name in $requiredLicenses) {
+    $path = Join-Path $licenseRoot $name
+    if ((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-Item -LiteralPath $path).Length -gt 0) { "PASS: installed license file $name" }
+    else { "FAIL: installed license file missing or empty: $name" }
+}
+$licenseReport = Join-Path $evidence 'license-package-test.txt'
+$licenseResults | Set-Content -LiteralPath $licenseReport
+if ($licenseResults -match '^FAIL:') { throw "Installed package is missing license files:`n$($licenseResults -join "`n")" }
 $uninstaller = Get-ChildItem "$target\uninstall\unins*.exe" | Select-Object -First 1
 $p = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Uninstaller failed: $($p.ExitCode)" }

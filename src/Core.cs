@@ -41,7 +41,15 @@ public static class Core {
  public static string PathOf(string p) { return Path.Combine(Root,p); }
  public static string ReadShared(string path){for(int n=0;;n++){try{using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var reader=new StreamReader(file,Encoding.UTF8,true))return reader.ReadToEnd();}catch(IOException){if(n>=5)throw;Thread.Sleep(20*(n+1));}}}
  public static T Read<T>(string path) { return new JavaScriptSerializer { MaxJsonLength=10000000 }.Deserialize<T>(ReadShared(path)); }
- public static void Write(string path,object value) { string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(tmp,new JavaScriptSerializer {MaxJsonLength=10000000}.Serialize(value),new UTF8Encoding(false));for(int n=0;;n++){try{if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);return;}catch(IOException){if(n>=5)throw;Thread.Sleep(20*(n+1));}}}finally{if(File.Exists(tmp))try{File.Delete(tmp);}catch{}} }
+ public static void AtomicWrite(string path,byte[] content) {
+  string full=Path.GetFullPath(path),directory=Path.GetDirectoryName(Path.GetFullPath(path));Directory.CreateDirectory(directory);string temp=full+"."+Guid.NewGuid().ToString("N")+".tmp";
+  try{
+   using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){stream.Write(content,0,content.Length);stream.Flush(true);}
+   for(int attempt=0;;attempt++){try{if(File.Exists(full))File.Replace(temp,full,null);else File.Move(temp,full);return;}catch(IOException){if(attempt>=5)throw;Thread.Sleep(20*(attempt+1));}}
+  }finally{if(File.Exists(temp))try{File.Delete(temp);}catch{}}
+ }
+ public static void AtomicWriteText(string path,string content,Encoding encoding){AtomicWrite(path,encoding.GetBytes(content));}
+ public static void Write(string path,object value){AtomicWriteText(path,new JavaScriptSerializer {MaxJsonLength=10000000}.Serialize(value),new UTF8Encoding(false));}
  public static Settings Load() { return File.Exists(PathOf("manager-settings.json"))?Read<Settings>(PathOf("manager-settings.json")):new Settings(); }
  public static string EnsureBlobs(string text) {
   foreach(var blob in new[]{"tls_google|tls_clienthello_www_google_com.bin","tls_4pda|tls_clienthello_4pda_to.bin","stun|stun.bin"}) {
@@ -74,7 +82,7 @@ public static class Core {
   string text=baseText??File.ReadAllText(PathOf("manager-base.txt"));
   if(s.DiscordVoiceMode=="flowseal-exp"){
    string pattern=@"(?m)^--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\s*\r?\n--out-range=-n4 --payload=all\r?\n--lua-desync=fake:blob=quic_google:repeats=4\r?\n--lua-desync=fake:blob=discord_udp:repeats=4\r?\n--new\r?\n--filter-l7=stun,discord\s*\r?\n\s*--payload=stun,discord_ip_discovery\s*\r?\n\s*--lua-desync=fake:blob=0x0+:repeats=2";
-   string replacement="--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\r\n--out-range=a --payload=discord_ip_discovery,stun\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300\r\n--payload=unknown\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300";
+   string replacement="--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\r\n--out-range=a --payload=discord_ip_discovery,stun\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300\r\n--out-range=-n4\r\n--payload=unknown\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300";
    int replaced=0;text=Regex.Replace(text,pattern,m=>{replaced++;return replacement;});if(replaced!=1)throw new InvalidOperationException("Не удалось безопасно заменить стандартный профиль Discord Voice");
    foreach(string blob in new[]{"quic_initial_www_google_com_2.bin","quic_initial_www_google_com_3.bin"})if(!File.Exists(PathOf("files\\"+blob)))throw new FileNotFoundException("Отсутствует blob для режима Discord Voice EXP: "+blob,PathOf("files\\"+blob));
    text="--blob=quic_google2:"+Quote(PathOf("files\\quic_initial_www_google_com_2.bin"))+"\r\n--blob=quic_google3:"+Quote(PathOf("files\\quic_initial_www_google_com_3.bin"))+"\r\n"+text;
@@ -129,19 +137,19 @@ public static class Core {
  }
  public static void Restore(Snapshot snap) {
   string full=Path.GetFullPath(snap.Directory);if(!full.StartsWith(Path.GetFullPath(PathOf("native-backups"))+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new Exception("Недопустимая резервная копия");
-  if(State()!="NotInstalled")Control("Off");foreach(string f in new[]{"manager-base.txt","config.txt","manager-settings.json"})File.Copy(Path.Combine(full,f),PathOf(f),true);
+  if(State()!="NotInstalled")Control("Off");foreach(string f in new[]{"manager-base.txt","config.txt","manager-settings.json"})AtomicWrite(PathOf(f),File.ReadAllBytes(Path.Combine(full,f)));
   string restoredSettings=File.ReadAllText(PathOf("manager-settings.json"));
   if(restoredSettings.Contains("\"GameUdpPreset\"")){
    var migrated=Load();string rebuilt=Build(migrated);Validate(rebuilt,CancellationToken.None).GetAwaiter().GetResult();
-   File.WriteAllText(PathOf("config.txt"),rebuilt+"\r\n",Encoding.ASCII);Write(PathOf("manager-settings.json"),migrated);
+   AtomicWriteText(PathOf("config.txt"),rebuilt+"\r\n",Encoding.ASCII);Write(PathOf("manager-settings.json"),migrated);
   }
   using(var k=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\"+Service,true)){if(k!=null){ConfigureService(Service,snap.ImagePath,start:3);}}
-  if(File.Exists(Path.Combine(full,"app-exclusions.json")))File.Copy(Path.Combine(full,"app-exclusions.json"),PathOf("app-exclusions.json"),true);
+  if(File.Exists(Path.Combine(full,"app-exclusions.json")))AtomicWrite(PathOf("app-exclusions.json"),File.ReadAllBytes(Path.Combine(full,"app-exclusions.json")));
   if(snap.State=="Running")Control("On");using(var k=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\"+Service,true)){if(k!=null)ConfigureService(Service,start:(uint)snap.Start);}
  }
  public static async Task Apply(Settings settings,CancellationToken token,string baseText=null,bool tuning=false) {
   if(!tuning)Guard();string text=Build(settings,baseText);await Validate(text,token);token.ThrowIfCancellationRequested();var backup=Backup();
-  try {if(backup.State=="Running")Control("Off");if(baseText!=null)File.WriteAllText(PathOf("manager-base.txt"),baseText,Encoding.ASCII);File.WriteAllText(PathOf("config.txt"),text+"\r\n",Encoding.ASCII);if(backup.State!="NotInstalled"){Image(text);Startup(settings.AutoStart);}Write(PathOf("manager-settings.json"),settings);if(backup.State=="Running")Control("On");}
+  try {if(backup.State=="Running")Control("Off");if(baseText!=null)AtomicWriteText(PathOf("manager-base.txt"),baseText,Encoding.ASCII);AtomicWriteText(PathOf("config.txt"),text+"\r\n",Encoding.ASCII);if(backup.State!="NotInstalled"){Image(text);Startup(settings.AutoStart);}Write(PathOf("manager-settings.json"),settings);if(backup.State=="Running")Control("On");}
   catch{Restore(backup);throw;}
  }
  public static async Task Install(CancellationToken token) {
@@ -152,7 +160,7 @@ public static class Core {
     IntPtr manager=OpenSCManager(null,null,3);if(manager==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();
     try{IntPtr handle=CreateService(manager,Service,"zapret 2 DPI bypass",0xF01FF,0x10,s.AutoStart?2u:3u,1,Quote(ServicePaths.Host)+" --engine-service "+Service,null,IntPtr.Zero,null,null,null);if(handle==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();CloseServiceHandle(handle);}
     finally{CloseServiceHandle(manager);}return Task.CompletedTask;
-   },()=>{File.WriteAllText(PathOf("config.txt"),text+"\r\n",Encoding.ASCII);Control("On");return Task.CompletedTask;},async()=>{
+   },()=>{AtomicWriteText(PathOf("config.txt"),text+"\r\n",Encoding.ASCII);Control("On");return Task.CompletedTask;},async()=>{
     try{var removed=await Run(Path.Combine(Environment.SystemDirectory,"sc.exe"),"delete "+Service,CancellationToken.None);if(removed.Exit!=0&&State()!="NotInstalled")throw new Exception("Не удалось удалить незапущенную службу после ошибки установки: "+removed.Output+removed.Error);}
     finally{RestoreInstallConfig(PathOf("config.txt"),oldConfig);}
    });
@@ -165,7 +173,7 @@ public static class Core {
   try{await rollback();}catch(Exception rollbackError){throw new AggregateException("Запуск службы не удался, и откат не завершился.",startError,rollbackError);}
   System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(startError).Throw();
  }
- internal static void RestoreInstallConfig(string path,byte[] backup){if(backup==null){if(File.Exists(path))File.Delete(path);}else File.WriteAllBytes(path,backup);}
+ internal static void RestoreInstallConfig(string path,byte[] backup){if(backup==null){if(File.Exists(path))File.Delete(path);}else AtomicWrite(path,backup);}
  public static async Task Remove(CancellationToken token) {Guard();if(State()!="NotInstalled"){Control("Off");var r=await Run(Path.Combine(Environment.SystemDirectory,"sc.exe"),"delete "+Service,token);if(r.Exit!=0)throw new Exception(r.Output+r.Error);}if(Service=="zapret2")await Exclusions.Remove();}
  public static string Proxy() {using(var k=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings")){if(k==null||Convert.ToInt32(k.GetValue("ProxyEnable",0))!=1)return "";string p=(string)k.GetValue("ProxyServer","");Match m=Regex.Match(p,@"^(?:127\.0\.0\.1|localhost):(\d+)$");if(m.Success&&!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==int.Parse(m.Groups[1].Value)))return "";return p;}}
  public static string Context() {
@@ -179,7 +187,7 @@ public static class Core {
  public static Task<string> Fetch(string url){return Downloads.Fetch(url,CancellationToken.None);}
  public static int ValidateIPSet(string text) {int count=0;foreach(string raw in Regex.Split(text,@"\r?\n")){string l=raw.Trim();if(l==""||l.StartsWith("#"))continue;var p=l.Split('/');IPAddress ip;int prefix;if(p.Length>2||!IPAddress.TryParse(p[0],out ip)|| (p.Length==2&&(!int.TryParse(p[1],out prefix)||prefix<0||prefix>(ip.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork?32:128))))throw new Exception("Некорректный IP: "+l);count++;}if(count==0)throw new Exception("Пустой IPSet");return count;}
  public static async Task<string> UpdateIPs(CancellationToken token){Guard();var text=await Downloads.IPSet(token);token.ThrowIfCancellationRequested();return await ReplaceIPSet(text,token,()=>Apply(Load(),token));}
- internal static async Task<string> ReplaceIPSet(string text,CancellationToken token,Func<Task> apply){token.ThrowIfCancellationRequested();int count=ValidateIPSet(text);string f=PathOf("lists\\ipset-all.txt");Directory.CreateDirectory(Path.GetDirectoryName(f));byte[] old=File.Exists(f)?File.ReadAllBytes(f):null;if(old!=null)File.WriteAllBytes(f+".native-backup",old);try{File.WriteAllText(f,text,Encoding.ASCII);await apply();token.ThrowIfCancellationRequested();}catch{if(old==null){if(File.Exists(f))File.Delete(f);}else File.WriteAllBytes(f,old);throw;}return "IPSet обновлён: "+count;}
+ internal static async Task<string> ReplaceIPSet(string text,CancellationToken token,Func<Task> apply){token.ThrowIfCancellationRequested();int count=ValidateIPSet(text);string f=PathOf("lists\\ipset-all.txt");Directory.CreateDirectory(Path.GetDirectoryName(f));byte[] old=File.Exists(f)?File.ReadAllBytes(f):null;if(old!=null)AtomicWrite(f+".native-backup",old);try{AtomicWriteText(f,text,Encoding.ASCII);await apply();token.ThrowIfCancellationRequested();}catch{if(old==null){if(File.Exists(f))File.Delete(f);}else AtomicWrite(f,old);throw;}return "IPSet обновлён: "+count;}
  public static string MergeHosts(string original,string update){var domains=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var lines=new List<string>();foreach(var raw in Regex.Split(update,@"\r?\n")){string l=raw.Split('#')[0].Trim();if(l=="")continue;string[] p=Regex.Split(l,@"\s+");IPAddress ip;if(p.Length<2||!IPAddress.TryParse(p[0],out ip)||p.Skip(1).Any(d=>!Regex.IsMatch(d,@"^[a-zA-Z0-9][a-zA-Z0-9.-]+$")))throw new Exception("Некорректный hosts");foreach(string d in p.Skip(1))domains.Add(d);lines.Add(l);}if(lines.Count==0)throw new Exception("Пустой hosts");var kept=new List<string>();foreach(string l in Regex.Split(Regex.Replace(original,@"(?ms)^# BEGIN ZAPRET2 MANAGER\r?\n.*?^# END ZAPRET2 MANAGER\r?\n?",""),@"\r?\n")){var p=Regex.Split(l.Split('#')[0].Trim(),@"\s+");if(p.Length<2){kept.Add(l);continue;}var left=p.Skip(1).Where(d=>!domains.Contains(d)).ToArray();if(left.Length==p.Length-1)kept.Add(l);else if(left.Length>0)kept.Add(p[0]+" "+string.Join(" ",left));}return string.Join("\r\n",kept).TrimEnd()+"\r\n\r\n# BEGIN ZAPRET2 MANAGER\r\n"+string.Join("\r\n",lines)+"\r\n# END ZAPRET2 MANAGER\r\n";}
  public static async Task<string> Updates(){string json=await Fetch("https://api.github.com/repos/bol-van/zapret-win-bundle/contents/zapret-winws/winws2.exe");var m=ReadDictionary(json);byte[] b=File.ReadAllBytes(PathOf("winws2.exe"));byte[] header=Encoding.ASCII.GetBytes("blob "+b.Length+"\0");using(var sha=System.Security.Cryptography.SHA1.Create()){string hash=BitConverter.ToString(sha.ComputeHash(header.Concat(b).ToArray())).Replace("-","").ToLowerInvariant();return hash==(string)m["sha"]?"Установлен текущий официальный winws2.":"Доступен новый winws2: https://github.com/bol-van/zapret-win-bundle";}}
  static Dictionary<string,object> ReadDictionary(string s){return new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(s);}

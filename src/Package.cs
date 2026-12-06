@@ -14,12 +14,12 @@ public static class Package {
   Core.Guard();
   Core.Preflight();
   string template=Core.PathOf("manager-base.template");
-  if(!File.Exists(Core.PathOf("manager-base.txt")))File.WriteAllText(Core.PathOf("manager-base.txt"),File.ReadAllText(template).Replace("%ROOT%",Core.Root),System.Text.Encoding.ASCII);
+  if(!File.Exists(Core.PathOf("manager-base.txt")))Core.AtomicWriteText(Core.PathOf("manager-base.txt"),File.ReadAllText(template).Replace("%ROOT%",Core.Root),System.Text.Encoding.ASCII);
   if(!File.Exists(Core.PathOf("manager-settings.json")))Core.Write(Core.PathOf("manager-settings.json"),new Settings {Game="udp",IPSet="loaded",AutoStart=true});
   var settings=Core.Load();string text=Core.Build(settings);await Core.Validate(text,CancellationToken.None);
   string config=Core.PathOf("config.txt");if(File.Exists(config))File.Copy(config,Core.PathOf("config.before-3.8.14.txt"),true);
   Core.Write(Core.PathOf("manager-settings.json"),settings);
-  File.WriteAllText(Core.PathOf("config.txt"),text+"\r\n",System.Text.Encoding.ASCII);
+  Core.AtomicWriteText(Core.PathOf("config.txt"),text+"\r\n",System.Text.Encoding.ASCII);
   if(Array.IndexOf(Environment.GetCommandLineArgs(),"--install-service")>=0)await Core.Install(CancellationToken.None);
   string resume=Core.PathOf("package-upgrade-state.json");if(File.Exists(resume)){bool running=Core.Read<bool>(resume);if(running&&Core.State()!="NotInstalled")Core.Control("On");File.Delete(resume);}
   File.WriteAllText(Core.PathOf("package-status.txt"),"PASS: configuration verified; root="+Core.Root+"\r\n");

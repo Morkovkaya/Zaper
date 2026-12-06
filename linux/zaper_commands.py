@@ -115,9 +115,10 @@ def run(argv):
             import zaper_updates as updates
             raw=sys.stdin.read(8193) if not sys.stdin.isatty() else ''
             if len(raw)>8192: raise ValueError('Слишком длинный запрос обновления')
-            token=json.loads(raw).get('token','') if raw.strip() else ''
+            payload=json.loads(raw) if raw.strip() else {}
+            token=payload.get('token','');channel=payload.get('channel','release')
             if not isinstance(token,str): raise ValueError('Некорректный токен')
-            result=updates.check(token) if command=='app-updates' else updates.install(token) if command=='app-install' else updates.download(args.directory,token)
+            result=updates.check(token,channel) if command=='app-updates' else updates.install(token,channel) if command=='app-install' else updates.download(args.directory,token,channel=channel)
             result.setdefault('installed',zm.VERSION)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0

@@ -10,18 +10,39 @@ on:
         required: false
         type: string
         default: ''
+      release_channel:
+        description: 'Preview release channel; verify only runs checks'
+        required: true
+        type: choice
+        options: [verify, canary, beta]
+        default: verify
+      release_ref:
+        description: 'Source ref for Canary; published Canary tag for Beta'
+        required: false
+        type: string
+        default: main
 permissions:
   contents: read
 jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 20
+    outputs:
+      preview_version: ${{ steps.preview.outputs.windows_version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.windows_ref || github.sha }}
+          ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || inputs.windows_ref || github.sha }}
           path: windows-source
+      - name: Prepare preview version
+        id: preview
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+        shell: pwsh
+        run: |
+          $result = & python scripts/channel_release.py prepare --root windows-source --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}'
+          if ($LASTEXITCODE -ne 0) { throw 'Preview version preparation failed' }
+          $result | Add-Content $env:GITHUB_OUTPUT
       - name: Install Inno Setup
         shell: powershell
         run: choco install innosetup --yes --no-progress
@@ -31,12 +52,12 @@ jobs:
       - name: Verify application and installer
         shell: powershell
         run: ./scripts/test-windows.ps1 -SourceRoot windows-source
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: windows-evidence
           path: windows-source/build/evidence/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer
           path: windows-source/dist/*.exe
@@ -44,13 +65,44 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      preview_version: ${{ steps.preview.outputs.linux_version }}
+      source_commit: ${{ steps.source.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ (inputs.release_channel == 'canary' || inputs.release_channel == 'beta') && inputs.release_ref || github.sha }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+      - name: Validate Canary source for Beta
+        if: github.event_name == 'workflow_dispatch' && inputs.release_channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANARY_TAG: ${{ inputs.release_ref }}
+        run: python3 release-tools/scripts/channel_release.py validate-canary --repo "$GITHUB_REPOSITORY" --tag "$CANARY_TAG"
+      - name: Prepare preview version
+        id: preview
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+        run: python3 release-tools/scripts/channel_release.py prepare --root . --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}' >> "$GITHUB_OUTPUT"
       - name: Resolve release versions
         id: versions
-        run: python3 scripts/release.py metadata >> "$GITHUB_OUTPUT"
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          from linux.zaper_version import VERSION, BUNDLE_NAME
+          print(f'linux={VERSION}')
+          print(f'bundle={BUNDLE_NAME}')
+          PY
+      - name: Resolve source commit
+        id: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Release automation tests
-        run: python3 -m unittest discover -s scripts/tests -v
+        run: |
+          test_root=scripts
+          if [ -d release-tools/scripts/tests ]; then test_root=release-tools/scripts; fi
+          python3 -m unittest discover -s "$test_root/tests" -v
       - name: Package pinned universal runtime
         run: python3 scripts/package-linux.py
       - name: Install test tools
@@ -113,11 +165,41 @@ jobs:
         run: gh release download v3.8.1-linux.2 -R "$GITHUB_REPOSITORY" -p Zaper-3.8.1-linux.2-universal.tar.gz -D "$RUNNER_TEMP/legacy-382"
       - name: Upgrade from Tk frontend to native GTK frontend
         run: sudo /tmp/zapret2-ci/tests/upgrade.sh "$RUNNER_TEMP/legacy-382/Zaper-3.8.1-linux.2-universal.tar.gz" /tmp/zapret2-ci
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-universal
           path: dist/*-universal.tar.gz
           if-no-files-found: error
+
+  publish-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.release_channel == 'canary' || inputs.release_channel == 'beta')
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-releases
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: artifacts/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-universal
+          path: artifacts/linux
+      - name: Publish tested preview artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/channel_release.py publish
+          --directory artifacts --repo "$GITHUB_REPOSITORY"
+          --commit '${{ needs.linux.outputs.source_commit }}'
+          --channel '${{ inputs.release_channel }}' --sequence '${{ github.run_number }}'
+          --windows-version '${{ needs.windows.outputs.preview_version }}'
+          --linux-version '${{ needs.linux.outputs.preview_version }}'
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -129,12 +211,12 @@ jobs:
       group: publish-releases
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-installer
           path: artifacts/windows
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-universal
           path: artifacts/linux

@@ -1,0 +1,45 @@
+from pathlib import Path
+import re
+import unittest
+
+
+class WorkflowActionTests(unittest.TestCase):
+    def test_windows_ci_runs_real_application_exclusion_regressions(self):
+        script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
+        for switch,report in (
+            ('--test-exclusions','exclusions.txt'),
+            ('--test-save-exclusions','save-exclusions.txt'),
+        ):
+            self.assertIn(switch,script, f'Windows CI must execute {switch}')
+            self.assertIn(report,script, f'Windows CI must retain {report} evidence')
+
+    def test_windows_installer_ci_checks_installed_runtime_manifest(self):
+        script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
+        self.assertIn("Run-App \"$target\\app\\Zapret2Manager.exe\" '--check-runtime'",script)
+        self.assertIn('runtime-package-test.txt',script)
+
+    def test_artifact_and_checkout_actions_use_current_node_runtimes(self):
+        workflow=(Path(__file__).resolve().parents[2]/'.github'/'workflows'/'build.yml').read_text()
+        minimum_major={'checkout':7,'upload-artifact':7,'download-artifact':8}
+        for action,major in minimum_major.items():
+            refs=re.findall(rf'uses:\s+actions/{re.escape(action)}@([0-9a-f]{{40}})\s+#\s+v(\d+)\.\d+\.\d+',workflow)
+            self.assertTrue(refs, f'{action} must be pinned to an immutable commit SHA')
+            self.assertTrue(all(int(tag)>=major for _,tag in refs), f'{action} must not use a Node 20-era release')
+
+    def test_dependabot_updates_github_actions_monthly(self):
+        config=(Path(__file__).resolve().parents[2]/'.github'/'dependabot.yml').read_text()
+        self.assertIn('package-ecosystem: github-actions',config)
+        self.assertIn('directory: /',config)
+        self.assertIn('interval: monthly',config)
+
+    def test_release_publication_is_gated_to_main(self):
+        root=Path(__file__).resolve().parents[2]
+        workflow=(root/'.github'/'workflows'/'build.yml').read_text()
+        self.assertRegex(workflow,r"(?m)^  publish-preview:\n    if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs/heads/main' && \(inputs\.release_channel == 'canary' \|\| inputs\.release_channel == 'beta'\)$")
+        self.assertRegex(workflow,r"(?m)^  publish:\n    if: github\.event_name == 'push' && github\.ref == 'refs/heads/main'$")
+        self.assertRegex(workflow,r'(?m)^      release_channel:\n(?:.*\n){0,4}        options: \[verify, canary, beta\]$')
+        readme=(root/'README.md').read_text(encoding='utf-8')
+        self.assertIn('Запуск workflow с другой ветки может собрать артефакты, но не публикует релиз.',readme)
+
+
+if __name__=='__main__': unittest.main()
