@@ -73,6 +73,7 @@ foreach ($report in @('self-test.txt', 'atomic-write.txt', 'discord-voice-profil
     if ($text -match '(?m)^FAIL:' -or $text -notmatch 'PASS') { throw "Failed report: $report`n$text" }
 }
 Run-Suite $app '--test-convenience' "$evidence\convenience.txt" '--integration'
+Run-Suite $app '--test-repair-batch' "$evidence\repair-batch.txt"
 foreach ($report in @('package-service-test.txt', 'zapret2-installer-test-engine-status.json', 'engine-service.log')) {
     $path = Join-Path $payload $report
     if (Test-Path $path) { Remove-Item -LiteralPath $path -Force }
