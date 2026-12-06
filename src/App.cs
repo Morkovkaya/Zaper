@@ -115,7 +115,7 @@ public class MainForm:Form {
   Row(Button("Обновить список IP",()=>Do(async tk=>Log(await Core.UpdateIPs(tk)))),Button("Hosts",()=>new HostsForm().Show(this),false));
   Row(Button("Обновление движка",()=>Do(async tk=>Log(await Core.Updates()))));
   Header("Защита исходящей скорости через прокси");
-  Add(new Label {Text="Лимит полезен только при активном системном прокси. Скорость задаётся отдельно.",Height=42,ForeColor=UiTheme.Muted});
+  Add(new Label {Text="Лимит полезен только при активном системном прокси. Повторное включение применяет выбранную скорость и перезапускает ограничитель.",Height=42,ForeColor=UiTheme.Muted});
   Row(Label("Скорость"),rate,Label("Мбит/с"),Button("Включить лимит",Protect),Button("Снять лимит",()=>Do(tk=>{Relay.Off();Log("Исходный proxy восстановлен");return Task.FromResult(0);})));uploadRow=panel.Controls[panel.Controls.Count-1];
   var removeServiceButton=Button("Удалить службу",()=>OnConfirmed(()=>MessageBox.Show(this,"Служба zapret будет остановлена и удалена. Файлы программы и настройки останутся.","Удаление службы",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2),()=>Do(async tk=>{await Core.Remove(tk);Log("Служба удалена; файлы сохранены");})));removeServiceButton.AccessibleDescription="Перед удалением службы приложение запросит подтверждение. Файлы программы и настройки сохраняются.";tooltips.SetToolTip(removeServiceButton,removeServiceButton.AccessibleDescription);Row(removeServiceButton);
   panel=maintenancePage;
