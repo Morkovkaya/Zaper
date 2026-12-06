@@ -16,13 +16,15 @@ class ReleaseTests(unittest.TestCase):
             asset=Path(temp)/f"Zaper-{version['linux']}-universal.tar.gz";asset.write_bytes(b'tested CI bytes')
             def gh(*args):
                 calls.append(args)
-                if args[0]=='api': return json.dumps([[dict(tag_name='v'+version['windows'],draft=False)]])
+                if args[0]=='api': return json.dumps([[dict(tag_name='v'+version['windows'],draft=False,prerelease=False),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]])
                 if args[:2]==('release','view'):return json.dumps(dict(assets=[dict(name=asset.name,size=asset.stat().st_size,digest='sha256:'+hashlib.sha256(asset.read_bytes()).hexdigest())]))
                 return ''
             self.assertEqual(release.publish(temp,'owner/repo','commit',gh),['v'+version['linux']])
             self.assertEqual(calls[-1][-1],'--latest=false')
             self.assertTrue(any('--draft' in call for call in calls))
             self.assertFalse(any('v'+version['windows'] in call for call in calls if call[0]=='release'))
+            create=next(call for call in calls if call[:2]==('release','create'))
+            self.assertEqual(create[create.index('--notes-start-tag')+1],'v3.8.1-linux.6')
 
     def test_missing_artifact_never_creates_release(self):
         calls=[]
@@ -61,7 +63,7 @@ class ReleaseTests(unittest.TestCase):
                 path=Path(temp)/name;path.write_bytes(name.encode());assets[name]=path
             def gh(*args):
                 calls.append(args)
-                if args[0]=='api':return json.dumps([[dict(tag_name='v'+versions['windows'],draft=True,target_commitish='commit')]])
+                if args[0]=='api':return json.dumps([[dict(tag_name='v'+versions['windows'],draft=True,target_commitish='commit'),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]])
                 if args[:2]==('release','view'):
                     name=next(name for name in assets if args[2][1:] in name)
                     path=assets[name]
@@ -71,3 +73,5 @@ class ReleaseTests(unittest.TestCase):
             edits=[call for call in calls if call[:2]==('release','edit')]
             self.assertEqual([call[-1] for call in edits],['--latest=true','--latest=false'])
             self.assertEqual(len([call for call in calls if call[:2]==('release','create')]),1)
+            create=next(call for call in calls if call[:2]==('release','create'))
+            self.assertEqual(create[create.index('--notes-start-tag')+1],'v3.8.1-linux.6')

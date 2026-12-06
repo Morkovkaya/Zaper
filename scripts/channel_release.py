@@ -10,6 +10,10 @@ import subprocess
 import sys
 import urllib.request
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_notes import find_notes_start_tag
+
 WINDOWS_VERSION = re.compile(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)')
 LINUX_VERSION = re.compile(r"VERSION\s*=\s*APP_VERSION\s*\+\s*'(-linux\.\d+)'\s*$", re.M)
 LINUX_APP_VERSION = re.compile(r"^APP_VERSION\s*=\s*'(\d+\.\d+\.\d+)'\s*$", re.M)
@@ -90,13 +94,18 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
         if existing and existing.get('target_commitish') != commit: raise ValueError('Existing draft targets another commit: ' + tag)
         title = f'Zaper {platform} {channel.title()} {tag[1:]}'
         published_at = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+        start_tag = find_notes_start_tag(releases, platform.lower(), tag[1:], channel)
         notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата публикации (UTC): {published_at}\nКоммит: {commit}\n'
-                 f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n'
-                 'Изменения: ниже приведён список коммитов, сформированный GitHub для этого выпуска.\n'
+                 f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n' +
+                 ('Изменения: ниже приведён список коммитов от предыдущего выпуска этой платформы.\n' if start_tag else
+                  'Изменения: первый выпуск этой платформы; список коммитов не сформирован.\n') +
                  'Известные проблемы: предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')
         if not existing:
-            run('release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--prerelease',
-                '--generate-notes', '--title', title, '--notes', notes)
+            create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--prerelease',
+                           '--title', title, '--notes', notes]
+            if start_tag:
+                create_args.extend(['--generate-notes', '--notes-start-tag', start_tag])
+            run(*create_args)
         run('release', 'upload', tag, str(artifact), str(checksum), '--repo', repo, '--clobber')
         assets = json.loads(run('release', 'view', tag, '--repo', repo, '--json', 'assets'))['assets']
         expected = 'sha256:' + hashlib.sha256(artifact.read_bytes()).hexdigest()

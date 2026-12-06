@@ -38,7 +38,7 @@ class ChannelReleaseTests(unittest.TestCase):
                     name=names[0] if tag.startswith('v3.8.30-') else names[1]
                     path=files[name]
                     return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
-                return '[]' if args[0]=='api' else ''
+                return json.dumps([[dict(tag_name='v3.8.29',draft=False,prerelease=False),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]]) if args[0]=='api' else ''
             result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh)
             self.assertEqual(result,['v3.8.30-beta.124','v3.8.1-linux.7-beta.124'])
             creates=[call for call in calls if call[:2]==('release','create')]
@@ -51,6 +51,7 @@ class ChannelReleaseTests(unittest.TestCase):
             self.assertEqual(len(edit_indexes),2)
             self.assertLess(max(verification_indexes),min(edit_indexes),'all platform assets must be verified before either release is published')
             self.assertTrue(all('--generate-notes' in call for call in creates))
+            self.assertEqual([call[call.index('--notes-start-tag')+1] for call in creates],['v3.8.29','v3.8.1-linux.6'])
             notes=creates[0][creates[0].index('--notes')+1]
             self.assertRegex(notes,r'Дата публикации \(UTC\): \d{4}-\d{2}-\d{2}T')
             self.assertNotIn('Дата сборки',notes)
@@ -85,9 +86,16 @@ class ChannelReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'Linux upload could not be verified'):
                 channel.publish(root,'owner/repo','commit-sha','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
         self.assertFalse(any(call[:2]==('release','edit') for call in calls))
+        creates=[call for call in calls if call[:2]==('release','create')]
+        self.assertTrue(creates)
+        self.assertTrue(all('--generate-notes' not in call and '--notes-start-tag' not in call for call in creates),
+                        'first preview release must not generate a misleading cross-platform changelog')
 
     def test_retry_finishes_second_platform_after_publish_step_interruption(self):
-        calls=[];fail_linux_edit=True;state={}
+        calls=[];fail_linux_edit=True;state={
+            'v3.8.29':dict(tag_name='v3.8.29',draft=False,prerelease=False),
+            'v3.8.1-linux.6':dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False),
+        }
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);names=('Zapret2Manager-Setup-3.8.30-canary.2-x64.exe','Zaper-3.8.1-linux.7-canary.2-universal.tar.gz')
             files={}
