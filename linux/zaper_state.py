@@ -158,4 +158,5 @@ def preset(name, settings=None):
 def redact(text):
     text = re.sub(r'/home/[^/\s"<>]+|/Users/[^/\s"<>]+', '[USER]', text)
     text = re.sub(r'(?im)(authorization\s*:\s*)[^\r\n]+', r'\1[REDACTED]', text)
+    text = re.sub(r'(?i)([a-z][a-z0-9+.-]*://)[^/\s@]+@', r'\1[REDACTED]@', text)
     return re.sub(r'''(?ix)((?:password|passwd|secret|token|api[_-]?key)["']?\s*[=:]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)''', r'\1[REDACTED]', text)

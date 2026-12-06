@@ -189,9 +189,9 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(state.IP_OVERLAY.read_text(), '192.0.2.0/24\n')
 
     def test_diagnostics_redacts_secrets_and_home_paths(self):
-        text = 'secret=privateValue\npassword=privatePassword\nAuthorization: Bearer privateToken\n{"token":"jsonSecret"}\n/home/Alice/folder\n'
+        text = 'secret=privateValue\npassword=privatePassword\nAuthorization: Bearer privateToken\n{"token":"jsonSecret"}\nProxy: http://proxyuser:proxyPassword@proxy.example:10809\n/home/Alice/folder\n'
         result = state.redact(text)
-        for secret in ('privateValue', 'privatePassword', 'privateToken', 'jsonSecret', 'Alice'):
+        for secret in ('privateValue', 'privatePassword', 'privateToken', 'jsonSecret', 'proxyuser', 'proxyPassword', 'Alice'):
             self.assertNotIn(secret, result)
         with patch.object(zm, 'diagnostics', return_value={'path': '/home/Alice/code'}), patch.object(maintenance.shutil, 'which', return_value=None):
             archive = maintenance.diagnostics_zip()
