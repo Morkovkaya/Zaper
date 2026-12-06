@@ -50,15 +50,72 @@ def prepare(root, channel, sequence):
             'linux_version': linux_version, 'linux_bundle': 'Zaper-' + linux_version}
 
 
-def validate_canary(repo, tag, token):
-    if not re.fullmatch(r'v\d+\.\d+\.\d+-canary\.\d+', tag): raise ValueError('Beta must use a versioned Canary tag')
-    request = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/tags/{tag}', headers={
+def _github_json(url, token):
+    request = urllib.request.Request(url, headers={
         'Accept': 'application/vnd.github+json', 'User-Agent': 'Zaper-release-channel',
         'Authorization': 'Bearer ' + token,
     })
-    with urllib.request.urlopen(request, timeout=20) as response: release = json.loads(response.read(1024 * 1024))
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.loads(response.read(4 * 1024 * 1024))
+
+
+def _validate_published_canary(release, tag):
     if release.get('draft') or not release.get('prerelease') or release.get('tag_name') != tag:
         raise ValueError('Beta source must be a published Canary release')
+    body = release.get('body') or ''
+    commit = re.search(r'(?m)^Коммит:\s*([0-9a-f]{40})\s*$', body)
+    if not commit:
+        raise ValueError('Canary release is missing its source commit identity')
+    return commit.group(1)
+
+
+def _validate_release_assets(release, artifact, checksum):
+    assets = {asset.get('name'): asset for asset in release.get('assets', []) if isinstance(asset, dict)}
+    for name in (artifact, checksum):
+        asset = assets.get(name)
+        if (not asset or not isinstance(asset.get('size'), int) or asset['size'] <= 0 or
+                not re.fullmatch(r'sha256:[0-9a-fA-F]{64}', str(asset.get('digest') or ''))):
+            raise ValueError('Canary release is missing a verified SHA-256 asset: ' + name)
+
+
+def validate_canary(repo, tag, token, fetch_json=None):
+    match = re.fullmatch(r'v(\d+\.\d+\.\d+)-canary\.(\d+)', tag)
+    if not match: raise ValueError('Beta must use a versioned Canary tag')
+    fetch_json = fetch_json or _github_json
+    base_url = f'https://api.github.com/repos/{repo}'
+    windows_release = fetch_json(base_url + f'/releases/tags/{tag}', token)
+    windows_commit = _validate_published_canary(windows_release, tag)
+    windows_version = match.group(1) + '-canary.' + match.group(2)
+    _validate_release_assets(
+        windows_release,
+        'Zapret2Manager-Setup-' + windows_version + '-x64.exe',
+        'SHA256-' + windows_version + '.txt',
+    )
+
+    sequence = match.group(2)
+    linux_pattern = re.compile(rf'^v\d+\.\d+\.\d+-linux\.\d+-canary\.{sequence}$')
+    releases = []
+    page = 1
+    while True:
+        items = fetch_json(base_url + f'/releases?per_page=100&page={page}', token)
+        if not isinstance(items, list): raise ValueError('GitHub returned an invalid Canary release list')
+        releases.extend(items)
+        if len(items) < 100: break
+        page += 1
+    linux_matches = [item for item in releases if linux_pattern.fullmatch(item.get('tag_name', ''))]
+    if len(linux_matches) != 1:
+        raise ValueError('Beta requires both Windows and Linux Canary releases from the same workflow run')
+    linux_release = linux_matches[0]
+    linux_tag = linux_release['tag_name']
+    linux_commit = _validate_published_canary(linux_release, linux_tag)
+    if linux_commit != windows_commit:
+        raise ValueError('Windows and Linux Canary releases must use the same source commit')
+    linux_version = linux_tag[1:]
+    _validate_release_assets(
+        linux_release,
+        'Zaper-' + linux_version + '-universal.tar.gz',
+        'SHA256-' + linux_version + '.txt',
+    )
     return True
 
 

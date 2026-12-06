@@ -11,6 +11,61 @@ channel=importlib.util.module_from_spec(spec);spec.loader.exec_module(channel)
 
 
 class ChannelReleaseTests(unittest.TestCase):
+    def test_beta_source_requires_verified_windows_and_linux_canary_assets_from_same_commit(self):
+        commit = 'a' * 40
+        windows_tag = 'v3.8.30-canary.123'
+        linux_tag = 'v3.8.1-linux.7-canary.123'
+
+        def make_release(tag, artifact, checksum, release_commit=commit):
+            digest = 'sha256:' + 'b' * 64
+            return {
+                'tag_name': tag,
+                'draft': False,
+                'prerelease': True,
+                'body': f'Канал: Canary\nКоммит: {release_commit}\n',
+                'assets': [
+                    {'name': artifact, 'size': 100, 'digest': digest},
+                    {'name': checksum, 'size': 90, 'digest': digest},
+                ],
+            }
+
+        windows = make_release(
+            windows_tag,
+            'Zapret2Manager-Setup-3.8.30-canary.123-x64.exe',
+            'SHA256-3.8.30-canary.123.txt',
+        )
+        linux = make_release(
+            linux_tag,
+            'Zaper-3.8.1-linux.7-canary.123-universal.tar.gz',
+            'SHA256-3.8.1-linux.7-canary.123.txt',
+        )
+
+        def validate(releases):
+            def fetch_json(url, token):
+                if f'/releases/tags/{windows_tag}' in url:
+                    return windows
+                if '/releases?' in url:
+                    return releases
+                raise AssertionError(url)
+            return channel.validate_canary('owner/repo', windows_tag, 'token', fetch_json)
+
+        self.assertTrue(validate([windows, linux]))
+        with self.assertRaisesRegex(ValueError, 'both Windows and Linux'):
+            validate([windows])
+        mismatched_commit = make_release(
+            linux_tag,
+            'Zaper-3.8.1-linux.7-canary.123-universal.tar.gz',
+            'SHA256-3.8.1-linux.7-canary.123.txt',
+            'c' * 40,
+        )
+        with self.assertRaisesRegex(ValueError, 'same source commit'):
+            validate([windows, mismatched_commit])
+
+        bad_linux_asset = dict(linux)
+        bad_linux_asset['assets'] = [linux['assets'][0], dict(linux['assets'][1], digest=None)]
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            validate([windows, bad_linux_asset])
+
     def test_prepare_marks_only_selected_channel_and_keeps_stable_identity(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
