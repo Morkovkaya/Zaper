@@ -69,7 +69,7 @@ public class MainForm:Form {
   };
   page("Главная");
   Add(new Label {Text="Включайте zapret и выбирайте режим для игр и Discord.",Height=28,ForeColor=UiTheme.Muted});
-  var summary=new FlowLayoutPanel {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=UiTheme.Surface,Padding=new Padding(14,6,12,6)}; status.Height=40;strategy.Height=28;context.Height=27;foreach(var label in new[]{status,strategy,context}){label.Width=580;label.Margin=new Padding(0);summary.Controls.Add(label);}Add(summary);
+  var summary=new FlowLayoutPanel {Name="connectionSummary",AutoSize=false,Height=114,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=UiTheme.Surface,Padding=new Padding(14,6,12,6)};status.Height=40;strategy.Height=28;context.Height=27;foreach(var label in new[]{status,strategy,context}){label.Width=580;label.Margin=new Padding(0);summary.Controls.Add(label);}summary.SizeChanged+=(s,e)=>{foreach(Control c in summary.Controls)c.Width=Math.Max(350,summary.ClientSize.Width-summary.Padding.Horizontal);};Add(summary);
   serviceAction=Button("Включить zapret",ServiceAction);serviceAction.Name="primary";Row(serviceAction);
   Header("Быстрый доступ");
   Row(Button("Профили подключения",()=>new ProfileForm().Show(this)));
