@@ -1,5 +1,21 @@
-"""Choose a release-notes baseline from the same platform and channel."""
+"""Build user-facing release notes and choose a same-platform/channel baseline."""
 import re
+
+
+def user_change_notes(changelog):
+    """Return current user-facing bullets; fail closed if Unreleased is absent."""
+    match = re.search(r'(?ms)^## Не выпущено\s*\n(.*?)(?=^## |\Z)', changelog)
+    if not match:
+        raise ValueError('В CHANGELOG.md отсутствует раздел «Не выпущено»')
+    changes = re.findall(r'(?m)^-\s+(.+?)\s*$', match.group(1))
+    if not changes:
+        raise ValueError('В CHANGELOG.md раздел «Не выпущено» не содержит изменений')
+    return changes
+
+
+def user_change_section(changelog):
+    return 'Изменения для пользователей:\n' + '\n'.join(
+        '- ' + change for change in user_change_notes(changelog))
 
 
 def _version_key(tag, platform):

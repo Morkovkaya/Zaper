@@ -114,6 +114,9 @@ class ChannelReleaseTests(unittest.TestCase):
             self.assertIn('Известные проблемы:',notes)
             self.assertIn('Установщик: '+names[0],notes)
             self.assertIn('Контрольная сумма: SHA256-3.8.30-beta.124.txt',notes)
+            self.assertIn('Изменения для пользователей:',notes)
+            self.assertIn('Восстановление runtime теперь сначала готовит файлы',notes)
+            self.assertNotIn('список коммитов не сформирован',notes)
             self.assertEqual([call[-1] for call in edits],['--latest=false','--latest=false'])
             for name in names: self.assertTrue((root/('SHA256-'+name.split('Setup-')[-1].split('-x64')[0]+'.txt') if 'Setup-' in name else root/('SHA256-'+name.split('Zaper-')[1].split('-universal')[0]+'.txt')).exists())
 

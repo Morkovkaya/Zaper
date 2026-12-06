@@ -9,6 +9,27 @@ spec.loader.exec_module(release_notes)
 
 
 class ReleaseNotesTests(unittest.TestCase):
+    def test_user_change_notes_extract_only_the_unreleased_changelog_section(self):
+        changelog = '''# История изменений
+
+## Не выпущено
+- Исправлен безопасный запуск службы.
+- Проверка обновления ограничивает размер загрузки.
+
+## Изменения 3.8.30
+- Сохранение позиции окна.
+'''
+        self.assertEqual(release_notes.user_change_notes(changelog), [
+            'Исправлен безопасный запуск службы.',
+            'Проверка обновления ограничивает размер загрузки.',
+        ])
+        self.assertIn('Изменения для пользователей:\n- Исправлен безопасный запуск службы.',
+                      release_notes.user_change_section(changelog))
+
+    def test_missing_unreleased_notes_fail_closed(self):
+        with self.assertRaisesRegex(ValueError, 'Не выпущено'):
+            release_notes.user_change_notes('# История изменений\n\n## 3.8.30\n- Старое изменение\n')
+
     def test_windows_stable_notes_ignore_newer_linux_and_preview_releases(self):
         releases = [
             {'tag_name': 'v3.8.1-linux.7', 'draft': False, 'prerelease': False},
