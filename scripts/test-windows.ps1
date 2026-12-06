@@ -89,6 +89,16 @@ $installer = (Get-ChildItem "$root\dist\Zapret2Manager-Setup-*-x64.exe" | Select
 $p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TESTMODE=1 /DIR=`"$target`" /LOG=`"$evidence\install.log`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Installer failed: $($p.ExitCode)" }
 Run-Suite "$target\app\Zapret2Manager.exe" '--package-check' "$evidence\installed-check.txt"
+$licenseRoot = Join-Path $target 'licenses'
+$requiredLicenses = @('Zapret2Manager-MIT.txt', 'zapret2.txt', 'WinDivert.txt', 'Cygwin.html', 'curl.txt', 'OpenSSL.txt', 'nghttp2.txt', 'nghttp3.txt', 'Flowseal-wssize-MIT.txt', 'SOURCES.txt')
+$licenseResults = foreach ($name in $requiredLicenses) {
+    $path = Join-Path $licenseRoot $name
+    if ((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-Item -LiteralPath $path).Length -gt 0) { "PASS: installed license file $name" }
+    else { "FAIL: installed license file missing or empty: $name" }
+}
+$licenseReport = Join-Path $evidence 'license-package-test.txt'
+$licenseResults | Set-Content -LiteralPath $licenseReport
+if ($licenseResults -match '^FAIL:') { throw "Installed package is missing license files:`n$($licenseResults -join "`n")" }
 $uninstaller = Get-ChildItem "$target\uninstall\unins*.exe" | Select-Object -First 1
 $p = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Uninstaller failed: $($p.ExitCode)" }
