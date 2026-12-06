@@ -86,5 +86,38 @@ class ChannelReleaseTests(unittest.TestCase):
                 channel.publish(root,'owner/repo','commit-sha','canary',1,'3.8.30-canary.1','3.8.1-linux.7-canary.1',gh)
         self.assertFalse(any(call[:2]==('release','edit') for call in calls))
 
+    def test_retry_finishes_second_platform_after_publish_step_interruption(self):
+        calls=[];fail_linux_edit=True;state={}
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);names=('Zapret2Manager-Setup-3.8.30-canary.2-x64.exe','Zaper-3.8.1-linux.7-canary.2-universal.tar.gz')
+            files={}
+            for name in names:
+                path=root/name;path.write_bytes(name.encode());files[name]=path
+            def gh(*args):
+                nonlocal fail_linux_edit
+                calls.append(args)
+                if args[0]=='api':return json.dumps([list(state.values())])
+                if args[:2]==('release','create'):
+                    state[args[2]]=dict(tag_name=args[2],draft=True,target_commitish='commit-sha')
+                    return ''
+                if args[:2]==('release','upload'):return ''
+                if args[:2]==('release','view'):
+                    path=files[names[0] if args[2].startswith('v3.8.30-') else names[1]]
+                    return json.dumps(dict(assets=[dict(name=path.name,size=path.stat().st_size,digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())]))
+                if args[:2]==('release','edit'):
+                    if args[2].startswith('v3.8.1-linux.') and fail_linux_edit:
+                        fail_linux_edit=False
+                        raise RuntimeError('fixture: GitHub publish endpoint interrupted')
+                    state[args[2]]['draft']=False
+                    return ''
+                raise AssertionError(args)
+            with self.assertRaisesRegex(RuntimeError,'publish endpoint interrupted'):
+                channel.publish(root,'owner/repo','commit-sha','canary',2,'3.8.30-canary.2','3.8.1-linux.7-canary.2',gh)
+            self.assertFalse(state['v3.8.30-canary.2']['draft'])
+            self.assertTrue(state['v3.8.1-linux.7-canary.2']['draft'])
+            channel.publish(root,'owner/repo','commit-sha','canary',2,'3.8.30-canary.2','3.8.1-linux.7-canary.2',gh)
+        self.assertFalse(state['v3.8.30-canary.2']['draft'])
+        self.assertFalse(state['v3.8.1-linux.7-canary.2']['draft'])
+
 
 if __name__=='__main__': unittest.main()
