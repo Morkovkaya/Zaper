@@ -15,8 +15,8 @@ using Microsoft.Win32;
 namespace ZapretManager {
 public class UpdateForm:Form {
  readonly TextBox details=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill};
- readonly Button check=new Button {Text="Проверить релиз",AutoSize=true};
- readonly Button download=new Button {Text="Скачать проверенный установщик",AutoSize=true,Enabled=false};
+ readonly Button check=new Button {Name="checkRelease",Text="Проверить релиз",AutoSize=true};
+ readonly Button download=new Button {Name="downloadRelease",Text="Скачать проверенный установщик",AutoSize=true,Enabled=false};
  readonly ComboBox channels=new ComboBox {Name="updateChannel",DropDownStyle=ComboBoxStyle.DropDownList,Width=170};
  Dictionary<string,object> asset;
  Dictionary<string,object> release;
@@ -24,11 +24,16 @@ public class UpdateForm:Form {
  bool closed;
  const string Repo="Morkovkaya/Zaper";
  static readonly System.Text.RegularExpressions.Regex ChannelTag=new System.Text.RegularExpressions.Regex(@"^v(\d+)\.(\d+)\.(\d+)(?:-(beta|canary)\.(\d+))?$",System.Text.RegularExpressions.RegexOptions.Compiled);
+ internal const long MaxInstallerBytes=512L*1024*1024;
 
  public static string ChannelOf(string tag){var match=ChannelTag.Match(tag??"");return !match.Success?null:(match.Groups[4].Success?match.Groups[4].Value:"release");}
  static string LoadChannel(){try{using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Zaper")){string value=key==null?null:Convert.ToString(key.GetValue("UpdateChannel"));return value=="beta"||value=="canary"?value:"release";}}catch{return "release";}}
  static void SaveChannel(string channel){using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Zaper")){if(key==null)throw new IOException("Не удалось сохранить настройки канала");key.SetValue("UpdateChannel",channel,RegistryValueKind.String);}}
  internal static void PromoteVerifiedFile(string temporary,string destination){string source=Path.GetFullPath(temporary),target=Path.GetFullPath(destination);if(string.Equals(source,target,StringComparison.OrdinalIgnoreCase)||!string.Equals(Path.GetDirectoryName(source),Path.GetDirectoryName(target),StringComparison.OrdinalIgnoreCase))throw new IOException("Проверенный файл должен находиться рядом с целевым файлом");if(File.Exists(target))File.Replace(source,target,null);else File.Move(source,target);}
+ internal static long InstallerSize(IDictionary<string,object> item){try{long size=Convert.ToInt64(item["size"]);return size>0&&size<=MaxInstallerBytes?size:0;}catch{return 0;}}
+ static bool HasVerifiedInstaller(IDictionary<string,object> item){string digest=item!=null&&item.ContainsKey("digest")?Convert.ToString(item["digest"]):"";return item!=null&&InstallerSize(item)>0&&System.Text.RegularExpressions.Regex.IsMatch(digest,@"^sha256:[0-9a-fA-F]{64}$");}
+ internal void SetNetworkBusy(bool busy){check.Enabled=!busy;channels.Enabled=!busy;download.Enabled=!busy&&HasVerifiedInstaller(asset);}
+ internal static async Task<long> CopyBounded(Stream input,Stream output,long expectedSize){if(input==null||output==null)throw new ArgumentNullException(input==null?"input":"output");if(expectedSize<1||expectedSize>MaxInstallerBytes)throw new InvalidDataException("Размер установщика вне допустимого диапазона");byte[] buffer=new byte[81920];long total=0;while(true){int read=await input.ReadAsync(buffer,0,buffer.Length);if(read==0)break;if(total+read>expectedSize)throw new InvalidDataException("Скачанный файл превышает размер, объявленный GitHub");await output.WriteAsync(buffer,0,read);total+=read;}if(total!=expectedSize)throw new InvalidDataException("Размер скачанного файла не совпадает с метаданными GitHub");return total;}
  public static Dictionary<string,object> SelectRelease(IEnumerable<Dictionary<string,object>> releases,string channel){
   if(channel!="release"&&channel!="beta"&&channel!="canary")throw new ArgumentException("Неизвестный канал обновлений");
   var candidates=new List<Tuple<long[],Dictionary<string,object>>>();
@@ -36,12 +41,11 @@ public class UpdateForm:Form {
    string tag=Convert.ToString(item.ContainsKey("tag_name")?item["tag_name"]:"");var match=ChannelTag.Match(tag);
    if(!match.Success||ChannelOf(tag)!=channel||Convert.ToBoolean(item.ContainsKey("draft")?item["draft"]:false)||Convert.ToBoolean(item.ContainsKey("prerelease")?item["prerelease"]:false)!=(channel!="release"))continue;
    var assets=item.ContainsKey("assets")?item["assets"] as object[]:null;if(assets==null)continue;
-   var installer=assets.Cast<Dictionary<string,object>>().FirstOrDefault(a=>Convert.ToString(a["name"])=="Zapret2Manager-Setup-"+tag.Substring(1)+"-x64.exe");if(installer==null)continue;
-   string digest=installer.ContainsKey("digest")?Convert.ToString(installer["digest"]):"";if(!System.Text.RegularExpressions.Regex.IsMatch(digest,@"^sha256:[0-9a-fA-F]{64}$"))continue;
+   var installer=assets.Cast<Dictionary<string,object>>().FirstOrDefault(a=>Convert.ToString(a["name"])=="Zapret2Manager-Setup-"+tag.Substring(1)+"-x64.exe");if(!HasVerifiedInstaller(installer))continue;
    long[] version=new long[5];for(int i=0;i<3;i++)version[i]=long.Parse(match.Groups[i+1].Value);version[3]=channel=="release"?2:channel=="beta"?1:0;version[4]=match.Groups[5].Success?long.Parse(match.Groups[5].Value):0;
    candidates.Add(Tuple.Create(version,item));
   }
-  if(candidates.Count==0)throw new InvalidOperationException("Для канала "+channel+" нет опубликованного установщика с SHA-256");
+  if(candidates.Count==0)throw new InvalidOperationException("Для канала "+channel+" нет опубликованного установщика с корректными SHA-256 и размером");
   return candidates.OrderByDescending(c=>c.Item1,Comparer<long[]>.Create((a,b)=>{for(int i=0;i<a.Length;i++){int cmp=a[i].CompareTo(b[i]);if(cmp!=0)return cmp;}return 0;})).First().Item2;
  }
 
@@ -91,7 +95,7 @@ public class UpdateForm:Form {
  }
 
  async Task Check(){
-  check.Enabled=download.Enabled=false;asset=null;release=null;
+  asset=null;release=null;SetNetworkBusy(true);
   try{
    string channel=Convert.ToString(channels.SelectedIndex==1?"beta":channels.SelectedIndex==2?"canary":"release");
    string endpoint="https://api.github.com/repos/"+Repo+(channel=="release"?"/releases/latest":"/releases?per_page=100");
@@ -107,35 +111,37 @@ public class UpdateForm:Form {
     string tag=Convert.ToString(data["tag_name"]);details.Text="Релиз: "+tag+"\r\n\r\n"+Convert.ToString(data["body"]);
     var assets=(object[])data["assets"];
     asset=assets.Cast<Dictionary<string,object>>().FirstOrDefault(a=>Convert.ToString(a["name"])=="Zapret2Manager-Setup-"+tag.Substring(1)+"-x64.exe");
-    string digest=asset!=null&&asset.ContainsKey("digest")?Convert.ToString(asset["digest"]):"";
-    download.Enabled=System.Text.RegularExpressions.Regex.IsMatch(digest,@"^sha256:[0-9a-fA-F]{64}$");
-    if(!download.Enabled)details.AppendText("\r\n\r\nАвтозагрузка недоступна: у Windows-установщика нет SHA-256 в метаданных GitHub. Используйте Releases в браузере.");
+    if(!HasVerifiedInstaller(asset))details.AppendText("\r\n\r\nАвтозагрузка недоступна: у Windows-установщика нет корректных SHA-256 и размера. Используйте Releases в браузере.");
    }
   }catch(Exception e){if(!closed)details.Text=ExplainCheckFailure(e);}
-  finally{if(!closed)check.Enabled=true;}
+  finally{if(!closed)SetNetworkBusy(false);}
  }
 
  async Task Download(){
-  if(asset==null)return;
+  if(!HasVerifiedInstaller(asset))return;
   using(var picker=new SaveFileDialog {FileName=Path.GetFileName(Convert.ToString(asset["name"])),Filter="Установщик (*.exe)|*.exe"}){
    if(picker.ShowDialog(this)!=DialogResult.OK)return;
-   download.Enabled=false;string temp=picker.FileName+"."+Guid.NewGuid().ToString("N")+".part";
+   var selectedAsset=asset;
+   long expectedSize=InstallerSize(selectedAsset);
+   if(!HasVerifiedInstaller(selectedAsset)||expectedSize<=0)return;
+   SetNetworkBusy(true);string temp=picker.FileName+"."+Guid.NewGuid().ToString("N")+".part";
    try{
-    using(var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/"+Repo+"/releases/assets/"+Convert.ToString(asset["id"]))){
+    using(var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/"+Repo+"/releases/assets/"+Convert.ToString(selectedAsset["id"]))){
      request.Headers.Accept.ParseAdd("application/octet-stream");
      using(var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead)){
       response.EnsureSuccessStatusCode();
-      using(var input=await response.Content.ReadAsStreamAsync())using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))await input.CopyToAsync(file);
+      if(response.Content.Headers.ContentLength.HasValue&&response.Content.Headers.ContentLength.Value!=expectedSize)throw new InvalidDataException("Размер ответа не совпадает с метаданными GitHub");
+      using(var input=await response.Content.ReadAsStreamAsync())using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))await CopyBounded(input,file,expectedSize);
      }
     }
     using(var sha=System.Security.Cryptography.SHA256.Create())using(var file=File.OpenRead(temp)){
      string hash=BitConverter.ToString(sha.ComputeHash(file)).Replace("-","");
-     if(!string.Equals("sha256:"+hash,Convert.ToString(asset["digest"]),StringComparison.OrdinalIgnoreCase))throw new Exception("SHA-256 скачанного файла не совпадает с метаданными GitHub");
+     if(!string.Equals("sha256:"+hash,Convert.ToString(selectedAsset["digest"]),StringComparison.OrdinalIgnoreCase))throw new Exception("SHA-256 скачанного файла не совпадает с метаданными GitHub");
     }
     if(closed)return;
     PromoteVerifiedFile(temp,picker.FileName);details.AppendText("\r\nSHA-256 проверена. Файл сохранён: "+picker.FileName);Install(picker.FileName);
    }catch(Exception e){if(!closed)details.Text="Скачивание не завершено: "+e.Message;}
-   finally{if(File.Exists(temp))File.Delete(temp);if(!closed)download.Enabled=true;}
+   finally{try{if(File.Exists(temp))File.Delete(temp);}catch{}if(!closed)SetNetworkBusy(false);}
   }
  }
 
