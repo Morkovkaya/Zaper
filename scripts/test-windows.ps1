@@ -112,6 +112,10 @@ try {
     throw
 }
 Run-Suite "$target\app\Zapret2Manager.exe" '--package-check' "$evidence\installed-check.txt"
+$installedUpdateReport = Join-Path $evidence 'installed-update-channels-test.txt'
+Run-Suite "$target\app\Zapret2Manager.exe" '--test-update-channels' $installedUpdateReport
+$installedUpdateText = Get-Content $installedUpdateReport -Raw
+if ($installedUpdateText -match '(?m)^FAIL:' -or $installedUpdateText -notmatch 'PASS') { throw "Failed installed update report:`n$installedUpdateText" }
 $licenseRoot = Join-Path $target 'licenses'
 $requiredLicenses = @('Zapret2Manager-MIT.txt', 'zapret2.txt', 'WinDivert.txt', 'Cygwin.html', 'curl.txt', 'OpenSSL.txt', 'nghttp2.txt', 'nghttp3.txt', 'Flowseal-wssize-MIT.txt', 'SOURCES.txt')
 $licenseResults = foreach ($name in $requiredLicenses) {
