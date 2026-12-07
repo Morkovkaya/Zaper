@@ -30,6 +30,17 @@ class ReleaseNotesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Не выпущено'):
             release_notes.user_change_notes('# История изменений\n\n## 3.8.30\n- Старое изменение\n')
 
+    def test_empty_unreleased_section_is_valid_after_a_release(self):
+        changelog = '# История изменений\n\n## Не выпущено\n\n## Изменения 3.8.31\n- Выпущено.\n'
+        self.assertEqual(release_notes.user_change_notes(changelog), [])
+        self.assertEqual(release_notes.user_change_section(changelog), '')
+
+    def test_release_notes_never_repeat_previously_released_entries(self):
+        changelog = '# История изменений\n\n## Не выпущено\n\n## Изменения 3.8.31\n- Старое изменение.\n'
+        section = release_notes.user_change_section(changelog)
+        self.assertNotIn('Старое изменение', section)
+        self.assertNotIn('Изменения для пользователей:', section)
+
     def test_windows_stable_notes_ignore_newer_linux_and_preview_releases(self):
         releases = [
             {'tag_name': 'v3.8.1-linux.7', 'draft': False, 'prerelease': False},
