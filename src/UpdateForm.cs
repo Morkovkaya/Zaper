@@ -70,7 +70,7 @@ public class UpdateForm:Form {
   }
   return "Не удалось проверить GitHub: "+(string.IsNullOrWhiteSpace(error.Message)?"неизвестная ошибка":error.Message);
  }
- static string TlsFailure(Exception error,bool certificate){string detail=System.Text.RegularExpressions.Regex.Replace(error==null?"":(error.Message??""),@"\s+"," ").Trim();if(detail.Length>240)detail=detail.Substring(0,240)+"…";return (certificate?"Сертификат TLS GitHub или proxy не прошёл проверку доверия.":"Не удалось согласовать защищённое TLS-соединение с GitHub.")+(detail==""?"":" Подробности: "+detail)+" Проверьте дату и время Windows, настройки proxy и сертификаты.";}
+ static string TlsFailure(Exception error,bool certificate){string detail=System.Text.RegularExpressions.Regex.Replace(error==null?"":(error.Message??""),@"\s+"," ").Trim();if(detail.Length>240)detail=detail.Substring(0,240)+"…";return (certificate?"Сертификат TLS GitHub или proxy не прошёл проверку доверия.":"Не удалось согласовать защищённое TLS-соединение с GitHub.")+(detail==""?"":" Подробности: "+detail)+" Проверьте дату и время Windows, настройки proxy и сертификаты. Для ручного обновления откройте «Другие действия → Открыть Releases», скачайте установщик, сверьте SHA-256 и запустите его поверх текущей версии.";}
 
  public UpdateForm(){
   Text="Обновление приложения";Size=new Size(850,580);StartPosition=FormStartPosition.CenterParent;Padding=new Padding(18);
