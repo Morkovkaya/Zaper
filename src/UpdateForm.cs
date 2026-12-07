@@ -59,16 +59,18 @@ public class UpdateForm:Form {
     if(socket.SocketErrorCode==SocketError.TimedOut)return "Истекло время ожидания ответа от GitHub. Проверьте подключение и повторите.";
     if(socket.SocketErrorCode==SocketError.ConnectionRefused||socket.SocketErrorCode==SocketError.NetworkDown||socket.SocketErrorCode==SocketError.NetworkUnreachable||socket.SocketErrorCode==SocketError.HostUnreachable)return "Не удалось установить сетевое соединение с GitHub. Проверьте интернет и настройки proxy.";
    }
-   if(current is AuthenticationException)return "Не удалось установить защищённое TLS-соединение с GitHub. Проверьте дату и время Windows, proxy и сертификаты.";
+   if(current is AuthenticationException)return TlsFailure(current,false);
    var web=current as WebException;
    if(web==null)continue;
    if(web.Status==WebExceptionStatus.NameResolutionFailure||web.Status==WebExceptionStatus.ProxyNameResolutionFailure)return "Не удалось разрешить DNS-имя GitHub или proxy. Проверьте DNS и настройки proxy.";
-   if(web.Status==WebExceptionStatus.TrustFailure||web.Status==WebExceptionStatus.SecureChannelFailure)return "Не удалось установить защищённое TLS-соединение с GitHub. Проверьте дату и время Windows, proxy и сертификаты.";
+   if(web.Status==WebExceptionStatus.TrustFailure)return TlsFailure(web,true);
+   if(web.Status==WebExceptionStatus.SecureChannelFailure)return TlsFailure(web,false);
    if(web.Status==WebExceptionStatus.ConnectFailure||web.Status==WebExceptionStatus.SendFailure||web.Status==WebExceptionStatus.ReceiveFailure)return "Не удалось установить сетевое соединение с GitHub. Проверьте интернет и настройки proxy.";
    if(web.Status==WebExceptionStatus.Timeout)return "Истекло время ожидания ответа от GitHub. Проверьте подключение и повторите.";
   }
   return "Не удалось проверить GitHub: "+(string.IsNullOrWhiteSpace(error.Message)?"неизвестная ошибка":error.Message);
  }
+ static string TlsFailure(Exception error,bool certificate){string detail=System.Text.RegularExpressions.Regex.Replace(error==null?"":(error.Message??""),@"\s+"," ").Trim();if(detail.Length>240)detail=detail.Substring(0,240)+"…";return (certificate?"Сертификат TLS GitHub или proxy не прошёл проверку доверия.":"Не удалось согласовать защищённое TLS-соединение с GitHub.")+(detail==""?"":" Подробности: "+detail)+" Проверьте дату и время Windows, настройки proxy и сертификаты.";}
 
  public UpdateForm(){
   Text="Обновление приложения";Size=new Size(850,580);StartPosition=FormStartPosition.CenterParent;Padding=new Padding(18);

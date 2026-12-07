@@ -16,6 +16,8 @@ $sources=@(Get-ChildItem "$root\src" -Filter '*.cs' | ForEach-Object {$_.FullNam
 & $compiler /nologo /nowarn:4014,0108,1998 /target:winexe /platform:x64 /optimize+ ("/out:$app\Zapret2Manager.exe") ("/win32icon:$root\assets\zaper.ico") /reference:System.Windows.Forms.dll,System.Drawing.dll,System.ServiceProcess.dll,System.Web.Extensions.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Security.dll,Microsoft.CSharp.dll,System.Net.Http.dll,System.Windows.Forms.DataVisualization.dll $sources
 if($LASTEXITCODE){throw 'C# compilation failed'}
 Copy-Item "$app\Zapret2Manager.exe" "$app\Zapret2Service.exe" -Force
+Copy-Item "$root\src\Zapret2Manager.exe.config" "$app\Zapret2Manager.exe.config" -Force
+Copy-Item "$root\src\Zapret2Manager.exe.config" "$app\Zapret2Service.exe.config" -Force
 Copy-Item "$root\src\*.cs" $app -Force
 $manifest=[ordered]@{}
 $paths=@('winws2.exe','cygwin1.dll','WinDivert.dll','WinDivert64.sys','app\Zapret2Service.exe','files\quic_initial_www_google_com_2.bin','files\quic_initial_www_google_com_3.bin')+@(Get-ChildItem "$payload\lua" -File -Recurse | ForEach-Object {$_.FullName.Substring($payload.Length+1)})
