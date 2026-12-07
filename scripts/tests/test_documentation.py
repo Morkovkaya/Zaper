@@ -6,16 +6,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DocumentationTests(unittest.TestCase):
-    def test_readme_explains_how_to_reach_preview_channels_from_stable_3_8_30(self):
+    def test_readme_describes_channels_as_part_of_upcoming_stable_3_8_31(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
         update = readme.split('## Обновление', 1)[1].split('## Диагностика', 1)[0]
         self.assertIn('https://github.com/Morkovkaya/Zaper/releases', update)
-        self.assertIn('самый новый **Windows Beta** или **Windows Canary**', update)
+        self.assertIn('После выхода стабильного Windows-релиза **3.8.31** в нём будет выбор каналов обновления.', update)
+        self.assertNotIn('Чтобы включить выбор каналов', update)
         self.assertNotRegex(update, r'v?\d+\.\d+\.\d+-(?:canary|beta)\.\d+')
         self.assertIn('Сравните полученное значение с первой строкой соответствующего файла', update)
         self.assertIn('SHA256-<версия>.txt', update)
         self.assertIn('Get-FileHash $installer.FullName -Algorithm SHA256', update)
-        self.assertIn('После установки Canary или Beta', update)
+        self.assertIn('После обновления можно выбрать Canary или Beta', update)
 
     def test_readme_support_link_uses_enabled_issue_tracker(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')

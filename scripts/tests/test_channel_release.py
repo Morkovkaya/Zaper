@@ -85,15 +85,15 @@ class ChannelReleaseTests(unittest.TestCase):
             for name in ('src/AssemblyInfo.cs','installer/setup.iss','linux/zaper_version.py'):
                 target=root/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(channel.Path(__file__).resolve().parents[2]/name,target)
             result=channel.prepare(root,'canary',123)
-            self.assertEqual(result,dict(windows_version='3.8.30-canary.123',linux_version='3.8.1-linux.7-canary.123',linux_bundle='Zaper-3.8.1-linux.7-canary.123'))
+            self.assertEqual(result,dict(windows_version='3.8.31-canary.123',linux_version='3.8.1-linux.8-canary.123',linux_bundle='Zaper-3.8.1-linux.8-canary.123'))
             setup=(root/'installer/setup.iss').read_text()
-            self.assertIn('AppVersion=3.8.30-canary.123',setup)
-            self.assertIn('OutputBaseFilename=Zapret2Manager-Setup-3.8.30-canary.123-x64',setup)
+            self.assertIn('AppVersion=3.8.31-canary.123',setup)
+            self.assertIn('OutputBaseFilename=Zapret2Manager-Setup-3.8.31-canary.123-x64',setup)
             self.assertIn('AppId={code:InstallerAppId}',setup)
             self.assertIn("else Result := '{835F617D-7E48-4C26-B268-E5E20F504AB2}'",setup)
             self.assertIn(r'DefaultDirName={commonappdata}\zapret2',setup)
-            self.assertIn('AssemblyVersion("3.8.30.0")',(root/'src/AssemblyInfo.cs').read_text())
-            self.assertIn("VERSION = APP_VERSION + '-linux.7-canary.123'",(root/'linux/zaper_version.py').read_text())
+            self.assertIn('AssemblyVersion("3.8.31.0")',(root/'src/AssemblyInfo.cs').read_text())
+            self.assertIn("VERSION = APP_VERSION + '-linux.8-canary.123'",(root/'linux/zaper_version.py').read_text())
 
     def test_publish_requires_both_tested_artifacts_and_publishes_prereleases_only(self):
         calls=[]
