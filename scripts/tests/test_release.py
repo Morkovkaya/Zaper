@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location('release',Path(__file__).resolve().parents[1]/'release.py')
 release=importlib.util.module_from_spec(spec);spec.loader.exec_module(release)
@@ -113,7 +114,13 @@ class ReleaseTests(unittest.TestCase):
                     checksum=path.parent/f"SHA256-{args[2][1:]}.txt"
                     return json.dumps(dict(assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (path,checksum)]))
                 return ''
-            self.assertEqual(len(release.publish(temp,'repo','commit',gh)),2)
+            changelog='# История изменений\n\n## Не выпущено\n- Восстановление runtime теперь сначала готовит файлы.\n'
+            original_read_text=Path.read_text
+            def read_text(path,*args,**kwargs):
+                if path.name=='CHANGELOG.md':return changelog
+                return original_read_text(path,*args,**kwargs)
+            with patch.object(release,'ROOT',Path(temp)),patch.object(Path,'read_text',read_text):
+                self.assertEqual(len(release.publish(temp,'repo','commit',gh)),2)
             edits=[call for call in calls if call[:2]==('release','edit')]
             self.assertEqual([call[-1] for call in edits],['--latest=true','--latest=false'])
             self.assertEqual(len([call for call in calls if call[:2]==('release','create')]),1)

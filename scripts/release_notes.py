@@ -8,14 +8,14 @@ def user_change_notes(changelog):
     if not match:
         raise ValueError('В CHANGELOG.md отсутствует раздел «Не выпущено»')
     changes = re.findall(r'(?m)^-\s+(.+?)\s*$', match.group(1))
-    if not changes:
-        raise ValueError('В CHANGELOG.md раздел «Не выпущено» не содержит изменений')
     return changes
 
 
 def user_change_section(changelog):
-    return 'Изменения для пользователей:\n' + '\n'.join(
-        '- ' + change for change in user_change_notes(changelog))
+    changes = user_change_notes(changelog)
+    if not changes:
+        return ''
+    return 'Изменения для пользователей:\n' + '\n'.join('- ' + change for change in changes)
 
 
 def _version_key(tag, platform):

@@ -111,7 +111,9 @@ class ChannelReleaseTests(unittest.TestCase):
                     checksum=path.parent/f"SHA256-{tag[1:]}.txt"
                     return json.dumps(dict(assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (path,checksum)]))
                 return json.dumps([[dict(tag_name='v3.8.29',draft=False,prerelease=False),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]]) if args[0]=='api' else ''
-            result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh)
+            changelog='# История изменений\n\n## Не выпущено\n- Восстановление runtime теперь сначала готовит файлы.\n'
+            with patch('pathlib.Path.read_text',return_value=changelog):
+                result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh)
             self.assertEqual(result,['v3.8.30-beta.124','v3.8.1-linux.7-beta.124'])
             creates=[call for call in calls if call[:2]==('release','create')]
             edits=[call for call in calls if call[:2]==('release','edit')]
