@@ -18,6 +18,14 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('Get-FileHash $installer.FullName -Algorithm SHA256', update)
         self.assertIn('После обновления можно выбрать Canary или Beta', update)
 
+    def test_readme_explains_manual_recovery_when_old_updater_cannot_use_tls(self):
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        update = readme.split('## Обновление', 1)[1].split('## Диагностика', 1)[0]
+        self.assertIn('TLS', update)
+        self.assertIn('3.8.32', update)
+        self.assertIn('запустите его поверх текущей установки', update)
+        self.assertIn('SHA-256', update)
+
     def test_readme_support_link_uses_enabled_issue_tracker(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
         self.assertIn('https://github.com/Morkovkaya/Zaper/issues', readme)
