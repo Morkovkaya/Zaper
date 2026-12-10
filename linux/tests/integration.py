@@ -54,7 +54,8 @@ def test_lifecycle(crash):
                 thread = threading.Thread(target=echo)
                 thread.start()
                 client.sendto(b'Linux NFQUEUE echo', server.getsockname())
-                assert client.recv(1024) == b'Linux NFQUEUE echo'
+                response = client.recv(1024)
+                assert response == b'Linux NFQUEUE echo', f'{address} returned unexpected UDP response: {response!r}'
                 thread.join(timeout=4)
                 assert not thread.is_alive()
         # Local HTTP on intercepted TCP port 8443 validates both directions.
