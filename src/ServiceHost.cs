@@ -14,7 +14,7 @@ public class EngineHealth {public int PID;public bool Ready,TcpStatsAvailable;pu
  public static string FormatLogLine(EngineHealth health){if(health==null)throw new ArgumentNullException("health");return String.Format(System.Globalization.CultureInfo.InvariantCulture,"HEALTH pid={0} startedUtc={1} uptime={2:0.00}h cpuMs={3} workingSet={4} privateBytes={5} handles={6} threads={7} systemTcpAvailable={8} systemTcp={9} established={10} synSent={11} timeWait={12} closeWait={13} other={14}",health.PID,health.StartedUtc??"",health.UptimeSeconds/3600.0,health.CpuMilliseconds,health.WorkingSetBytes,health.PrivateBytes,health.HandleCount,health.ThreadCount,health.TcpStatsAvailable,health.TcpConnections,health.TcpEstablished,health.TcpSynSent,health.TcpTimeWait,health.TcpCloseWait,health.TcpOther);}
 }
 public sealed class EngineService:ServiceBase {
- const int HealthIntervalMilliseconds=15*60*1000;Process engine;IntPtr job;Timer healthTimer;DateTime engineStartedUtc;readonly object logLock=new object();int publishingHealth;
+ const int HealthIntervalMilliseconds=15*60*1000;Process engine;IntPtr job;Timer healthTimer;DateTime engineStartedUtc;int publishingHealth;
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr CreateJobObject(IntPtr attributes,string name);
  [DllImport("kernel32.dll",SetLastError=true)]static extern bool SetInformationJobObject(IntPtr job,int type,IntPtr data,int size);
  [DllImport("kernel32.dll",SetLastError=true)]static extern bool AssignProcessToJobObject(IntPtr job,IntPtr process);
@@ -22,7 +22,7 @@ public sealed class EngineService:ServiceBase {
  public EngineService(string name){ServiceName=name;CanStop=true;CanShutdown=true;}
  string StatusFile{get{return Core.PathOf(ServiceName+"-engine-status.json");}}
  void Status(bool ready,string error){var process=engine;EngineHealth health=process!=null&&!process.HasExited?EngineHealth.Snapshot(process,engineStartedUtc,DateTime.UtcNow,ready,error):new EngineHealth {PID=process==null?0:process.Id,Ready=ready,Error=error??"",Updated=DateTime.UtcNow.ToString("o")};Core.Write(StatusFile,health);}
- void Log(string text){if(text==null)return;lock(logLock){try{File.AppendAllText(Core.PathOf("engine-service.log"),DateTime.Now.ToString("o")+" "+text+Environment.NewLine);}catch{}}}
+ void Log(string text){if(text==null)return;try{BoundedLog.Append(Core.PathOf("engine-service.log"),DateTime.Now.ToString("o")+" "+text);}catch{}}
   void PublishRuntimeHealth(){if(Interlocked.Exchange(ref publishingHealth,1)!=0)return;try{var process=engine;if(process==null||process.HasExited)return;var health=EngineHealth.Snapshot(process,engineStartedUtc,DateTime.UtcNow,true,"");Core.Write(StatusFile,health);Log(EngineHealth.FormatLogLine(health));}catch(Exception e){Log("HEALTH snapshot failed: "+e.Message);}finally{Interlocked.Exchange(ref publishingHealth,0);}}
  void StopHealthTimer(){var timer=healthTimer;healthTimer=null;if(timer!=null)using(var done=new ManualResetEvent(false)){if(timer.Dispose(done))done.WaitOne();}}
  internal static bool ShouldRetryStartup(int attempt,int exitCode){return attempt==0&&exitCode==unchecked((int)0xC0000142);}
