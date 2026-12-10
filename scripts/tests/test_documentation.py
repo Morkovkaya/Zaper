@@ -37,6 +37,14 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('рабочую и частную память', readme)
         self.assertIn('количество дескрипторов и потоков', readme)
 
+    def test_readme_explains_optional_discord_and_youtube_modes(self):
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('EXP (Flowseal 2.0.0)', readme)
+        self.assertIn('по умолчанию', readme)
+        self.assertIn('исходящий UDP', readme)
+        self.assertIn('YouTube WS', readme)
+        self.assertIn('снизить скорость', readme)
+
 
 if __name__ == '__main__':
     unittest.main()
