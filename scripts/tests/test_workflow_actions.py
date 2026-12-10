@@ -19,6 +19,8 @@ class WorkflowActionTests(unittest.TestCase):
         self.assertIn("'engine-health-test.txt'",script)
         self.assertIn("Run-Suite $app '--test-diagnostic-log-reader'",script)
         self.assertIn("'diagnostic-log-reader-test.txt'",script)
+        self.assertIn("Run-Suite $app '--test-bounded-log'",script)
+        self.assertIn("'bounded-log-test.txt'",script)
 
     def test_windows_installer_ci_checks_installed_runtime_manifest(self):
         script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
