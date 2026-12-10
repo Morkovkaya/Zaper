@@ -21,6 +21,7 @@ static class Program {
   if(args.Length>1&&args[0]=="--test-install-transaction"){return Tests.RunInstallTransactionTest(args[1]).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--test-strategy-regression"){return Tests.RunFlowsealStrategyRegression(args[1]);}
   if(args.Length>1&&args[0]=="--test-about-consolidation"){return Tests.RunAboutConsolidationTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-engine-health"){return Tests.RunEngineHealthTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-update-channels"){return Tests.RunUpdateChannelTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-atomic-write"){return Tests.RunAtomicWriteTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-discord-voice-profile"){return Tests.RunDiscordVoiceProfileTest(args[1]);}
