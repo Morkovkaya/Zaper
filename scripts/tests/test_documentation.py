@@ -6,6 +6,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_bug_report_template_collects_reproduction_context_and_safe_diagnostics(self):
+        template = (ROOT / '.github' / 'ISSUE_TEMPLATE' / 'bug_report.md').read_text(encoding='utf-8')
+        for expected in ('Версия Zaper', 'Windows или Linux', 'Шаги воспроизведения', 'Сколько времени работала служба', 'Экспорт диагностики', 'проверьте его содержимое на личные данные', 'пароли, токены'):
+            self.assertIn(expected, template)
+
     def test_readme_describes_channels_as_part_of_released_stable_3_8_31(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
         update = readme.split('## Обновление', 1)[1].split('## Диагностика', 1)[0]
