@@ -107,7 +107,7 @@ public static class Convenience {
     Add(zip,"summary.txt","Zaper "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nUTC: "+DateTime.UtcNow.ToString("o")+"\r\nСлужба: "+Core.State()+"\r\nИсключения: "+Exclusions.State()+"\r\n"+Core.Context());
     foreach(string name in new[]{"config.txt","manager-settings.json","runtime-sha256.json","zapret2-engine-status.json","app-exclusions-status.json"})if(File.Exists(Core.PathOf(name)))Add(zip,name,File.ReadAllText(Core.PathOf(name)));
     var c=Exclusions.Load();Add(zip,"excluded-applications.txt",string.Join("\r\n",(c.Applications??new string[0]).Select(Path.GetFileName)));
-    foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name)))Add(zip,name,string.Join("\r\n",File.ReadLines(Core.PathOf(name)).Reverse().Take(300).Reverse()));
+    foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name))){string[] lines=File.ReadLines(Core.PathOf(name)).ToArray();Add(zip,name,string.Join("\r\n",lines.Reverse().Take(300).Reverse()));if(name=="engine-service.log"){string health=string.Join("\r\n",lines.Where(line=>line.Contains(" HEALTH uptime=")).Reverse().Take(672).Reverse());if(health!="")Add(zip,"engine-health-history.txt",health);}}
    }
    if(File.Exists(destination))File.Replace(temporary,destination,null);else File.Move(temporary,destination);
   }finally{if(File.Exists(temporary))File.Delete(temporary);}
