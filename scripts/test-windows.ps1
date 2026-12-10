@@ -63,6 +63,7 @@ Run-Suite $app '--test-atomic-write' "$evidence\atomic-write.txt"
 Run-Suite $app '--test-discord-voice-profile' "$evidence\discord-voice-profile.txt"
 Run-Suite $app '--test-hosts-save' "$evidence\hosts-save.txt"
 Run-Suite $app '--test-exclusions' "$evidence\exclusions.txt"
+Run-Suite $app '--test-exclusion-owner-cache' "$evidence\exclusion-owner-cache.txt"
 Run-Suite $app '--test-save-exclusions' "$evidence\save-exclusions.txt"
 Run-Suite $app '--test-about-consolidation' "$evidence\update-actions-test.txt"
 Run-Suite $app '--test-update-channels' "$evidence\update-channels-test.txt"
@@ -70,7 +71,7 @@ Run-Suite $app '--test-engine-health' "$evidence\engine-health-test.txt"
 New-Item -ItemType Directory "$payload\app\tests" -Force | Out-Null
 Run-App $app '--ui-test'
 Copy-Item "$payload\app\tests\*" $evidence -Force
-foreach ($report in @('self-test.txt', 'atomic-write.txt', 'discord-voice-profile.txt', 'hosts-save.txt', 'exclusions.txt', 'save-exclusions.txt', 'update-actions-test.txt', 'update-channels-test.txt', 'engine-health-test.txt', 'ui-test.txt', 'tray-test.txt')) {
+foreach ($report in @('self-test.txt', 'atomic-write.txt', 'discord-voice-profile.txt', 'hosts-save.txt', 'exclusions.txt', 'exclusion-owner-cache.txt', 'save-exclusions.txt', 'update-actions-test.txt', 'update-channels-test.txt', 'engine-health-test.txt', 'ui-test.txt', 'tray-test.txt')) {
     $text = Get-Content (Join-Path $evidence $report) -Raw
     if ($text -match '(?m)^FAIL:' -or $text -notmatch 'PASS') { throw "Failed report: $report`n$text" }
 }
