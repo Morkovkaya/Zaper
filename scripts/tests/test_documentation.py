@@ -45,7 +45,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('последними 672 снимками (до 7 дней)', readme)
         self.assertIn('версию/сборку Windows, архитектуру и CLR', readme)
         self.assertIn('агрегированное количество системных TCP-соединений', readme)
-        self.assertIn('сравнение TCP-счётчиков в начале и конце периода', readme)
+        self.assertIn('сравнением TCP-счётчиков в начале и конце периода', readme)
+        self.assertIn('максимумами по состояниям с временными отметками', readme)
         self.assertIn('Адреса и порты соединений не сохраняются', readme)
 
     def test_readme_explains_optional_discord_and_youtube_modes(self):
