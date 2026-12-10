@@ -13,6 +13,11 @@ class WorkflowActionTests(unittest.TestCase):
             self.assertIn(switch,script, f'Windows CI must execute {switch}')
             self.assertIn(report,script, f'Windows CI must retain {report} evidence')
 
+    def test_windows_ci_runs_engine_health_regression(self):
+        script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
+        self.assertIn("Run-Suite $app '--test-engine-health'",script)
+        self.assertIn("'engine-health-test.txt'",script)
+
     def test_windows_installer_ci_checks_installed_runtime_manifest(self):
         script=(Path(__file__).resolve().parents[1]/'test-windows.ps1').read_text()
         self.assertIn("Run-App \"$target\\app\\Zapret2Manager.exe\" '--check-runtime'",script)

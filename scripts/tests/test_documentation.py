@@ -31,6 +31,12 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('https://github.com/Morkovkaya/Zaper/issues', readme)
         self.assertNotIn('https://github.com/Morkovkaya/Zaper/discussions', readme)
 
+    def test_readme_explains_engine_health_telemetry_for_long_running_failures(self):
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('каждые 15 минут', readme)
+        self.assertIn('рабочую и частную память', readme)
+        self.assertIn('количество дескрипторов и потоков', readme)
+
 
 if __name__ == '__main__':
     unittest.main()
