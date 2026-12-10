@@ -39,7 +39,29 @@ public static class WindowPlacement {
 public class SavedProfile {public string Name;public Settings Settings;public string[] Applications;public bool ExclusionsEnabled;}
 internal sealed class DiagnosticLogSelection {public string[] Tail,Health;}
 internal static class DiagnosticLogReader {
- public static DiagnosticLogSelection Select(TextReader reader){if(reader==null)throw new ArgumentNullException("reader");var tail=new Queue<string>(300);var health=new Queue<string>(672);string line;while((line=reader.ReadLine())!=null){if(tail.Count==300)tail.Dequeue();tail.Enqueue(line);if(line.IndexOf("HEALTH uptime=",StringComparison.Ordinal)>=0){if(health.Count==672)health.Dequeue();health.Enqueue(line);}}return new DiagnosticLogSelection {Tail=tail.ToArray(),Health=health.ToArray()};}
+ public static DiagnosticLogSelection Select(TextReader reader){if(reader==null)throw new ArgumentNullException("reader");var tail=new Queue<string>(300);var health=new Queue<string>(672);string line;while((line=reader.ReadLine())!=null){if(tail.Count==300)tail.Dequeue();tail.Enqueue(line);if(line.StartsWith("HEALTH ",StringComparison.Ordinal)||line.IndexOf(" HEALTH ",StringComparison.Ordinal)>=0){if(health.Count==672)health.Dequeue();health.Enqueue(line);}}return new DiagnosticLogSelection {Tail=tail.ToArray(),Health=health.ToArray()};}
+}
+internal static class DiagnosticHealthSummary {
+ static readonly Regex fields=new Regex(@"(?<key>[A-Za-z][A-Za-z0-9]*)=(?<value>\S+)",RegexOptions.Compiled);
+ public static string Format(string[] lines){
+  if(lines==null||lines.Length==0)return "Нет снимков здоровья winws2.\r\n";
+  var identities=new HashSet<string>(StringComparer.Ordinal);var output=new List<string>();string previousIdentity=null,lastIdentity=null,lastPid=null,lastStarted=null;int transitions=0;DateTimeOffset? firstTime=null,lastTime=null;int recognized=0;
+  foreach(string line in lines){if(string.IsNullOrEmpty(line))continue;recognized++;var values=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);foreach(Match m in fields.Matches(line))values[m.Groups["key"].Value]=m.Groups["value"].Value;
+   var stamp=Regex.Match(line,@"^(?<time>\S+)\s+HEALTH\b");DateTimeOffset parsed;if(stamp.Success&&DateTimeOffset.TryParse(stamp.Groups["time"].Value,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out parsed)){if(!firstTime.HasValue)firstTime=parsed;lastTime=parsed;}
+   string pid=Get(values,"pid"),started=Get(values,"startedUtc");if(pid==""||started=="")continue;string identity=pid+"|"+started;identities.Add(identity);if(previousIdentity!=null&&!string.Equals(previousIdentity,identity,StringComparison.Ordinal))transitions++;previousIdentity=identity;lastIdentity=identity;lastPid=pid;lastStarted=started;
+  }
+  output.Add("Снимков здоровья: "+recognized.ToString(System.Globalization.CultureInfo.InvariantCulture));
+  if(firstTime.HasValue&&lastTime.HasValue)output.Add("Период снимков (UTC): "+firstTime.Value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture)+" — "+lastTime.Value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture));
+  if(identities.Count==0){output.Add("Экземпляров процесса: не определено (старые записи без PID и времени запуска)");output.Add("Смен процесса между снимками: не определено");}
+  else{output.Add("Экземпляров процесса: "+identities.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));output.Add("Смен процесса между снимками: "+transitions.ToString(System.Globalization.CultureInfo.InvariantCulture));output.Add("Последний процесс: PID "+lastPid+", запуск UTC: "+lastStarted);AppendLatestProcessMetrics(output,lines,lastIdentity);}
+  output.Add("TCP-счётчики относятся ко всему компьютеру, а не только к winws2.");
+  output.Add("Сводка использует сохранённые снимки HEALTH; пропуски или старые записи без PID могут скрыть перезапуски.");
+  return string.Join("\r\n",output)+"\r\n";
+ }
+ static void AppendLatestProcessMetrics(List<string> output,string[] lines,string identity){ulong firstCpu=0,lastCpu=0,firstWorking=0,lastWorking=0,firstPrivate=0,lastPrivate=0;int samples=0;foreach(string line in lines){var values=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);foreach(Match m in fields.Matches(line))values[m.Groups["key"].Value]=m.Groups["value"].Value;if(Get(values,"pid")+"|"+Get(values,"startedUtc")!=identity)continue;ulong cpu,working,privateBytes;if(!ulong.TryParse(Get(values,"cpuMs"),out cpu)||!ulong.TryParse(Get(values,"workingSet"),out working)||!ulong.TryParse(Get(values,"privateBytes"),out privateBytes))continue;if(samples++==0){firstCpu=cpu;firstWorking=working;firstPrivate=privateBytes;}lastCpu=cpu;lastWorking=working;lastPrivate=privateBytes;}
+  if(samples>0){ulong cpuDelta=lastCpu>=firstCpu?lastCpu-firstCpu:0;output.Add("CPU-время последнего процесса: "+lastCpu.ToString(System.Globalization.CultureInfo.InvariantCulture)+" мс"+(samples>1?" (дельта по его снимкам: "+cpuDelta.ToString(System.Globalization.CultureInfo.InvariantCulture)+" мс)":""));output.Add("Рабочая память последнего процесса: "+firstWorking.ToString(System.Globalization.CultureInfo.InvariantCulture)+" → "+lastWorking.ToString(System.Globalization.CultureInfo.InvariantCulture)+" байт");output.Add("Частная память последнего процесса: "+firstPrivate.ToString(System.Globalization.CultureInfo.InvariantCulture)+" → "+lastPrivate.ToString(System.Globalization.CultureInfo.InvariantCulture)+" байт");}
+ }
+ static string Get(Dictionary<string,string> values,string key){string value;return values.TryGetValue(key,out value)?value:"";}
 }
 internal sealed class RepairFileBatch:IDisposable {
  sealed class AppliedFile {public string Destination,Backup;public bool Existed;}
@@ -112,7 +134,7 @@ public static class Convenience {
     Add(zip,"summary.txt","Zaper "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nUTC: "+DateTime.UtcNow.ToString("o")+"\r\n"+SystemSummary()+"\r\nСлужба: "+Core.State()+"\r\nИсключения: "+Exclusions.State()+"\r\n"+Core.Context());
     foreach(string name in new[]{"config.txt","manager-settings.json","runtime-sha256.json","zapret2-engine-status.json","app-exclusions-status.json"})if(File.Exists(Core.PathOf(name)))Add(zip,name,File.ReadAllText(Core.PathOf(name)));
     var c=Exclusions.Load();Add(zip,"excluded-applications.txt",string.Join("\r\n",(c.Applications??new string[0]).Select(Path.GetFileName)));
-    foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name))){DiagnosticLogSelection selected;using(var reader=File.OpenText(Core.PathOf(name)))selected=DiagnosticLogReader.Select(reader);Add(zip,name,string.Join("\r\n",selected.Tail));if(name=="engine-service.log"&&selected.Health.Length>0)Add(zip,"engine-health-history.txt",string.Join("\r\n",selected.Health));}
+    foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name))){DiagnosticLogSelection selected;using(var reader=File.OpenText(Core.PathOf(name)))selected=DiagnosticLogReader.Select(reader);Add(zip,name,string.Join("\r\n",selected.Tail));if(name=="engine-service.log"&&selected.Health.Length>0){Add(zip,"engine-health-history.txt",string.Join("\r\n",selected.Health));Add(zip,"engine-health-summary.txt",DiagnosticHealthSummary.Format(selected.Health));}}
    }
    if(File.Exists(destination))File.Replace(temporary,destination,null);else File.Move(temporary,destination);
   }finally{if(File.Exists(temporary))File.Delete(temporary);}
