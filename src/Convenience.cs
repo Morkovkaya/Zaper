@@ -37,6 +37,10 @@ public static class WindowPlacement {
  }
 }
 public class SavedProfile {public string Name;public Settings Settings;public string[] Applications;public bool ExclusionsEnabled;}
+internal sealed class DiagnosticLogSelection {public string[] Tail,Health;}
+internal static class DiagnosticLogReader {
+ public static DiagnosticLogSelection Select(TextReader reader){if(reader==null)throw new ArgumentNullException("reader");var tail=new Queue<string>(300);var health=new Queue<string>(672);string line;while((line=reader.ReadLine())!=null){if(tail.Count==300)tail.Dequeue();tail.Enqueue(line);if(line.IndexOf("HEALTH uptime=",StringComparison.Ordinal)>=0){if(health.Count==672)health.Dequeue();health.Enqueue(line);}}return new DiagnosticLogSelection {Tail=tail.ToArray(),Health=health.ToArray()};}
+}
 internal sealed class RepairFileBatch:IDisposable {
  sealed class AppliedFile {public string Destination,Backup;public bool Existed;}
  readonly string root;readonly List<AppliedFile> applied=new List<AppliedFile>();bool rolledBack,complete,rollbackFailed;
@@ -108,7 +112,7 @@ public static class Convenience {
     Add(zip,"summary.txt","Zaper "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nUTC: "+DateTime.UtcNow.ToString("o")+"\r\n"+SystemSummary()+"\r\nСлужба: "+Core.State()+"\r\nИсключения: "+Exclusions.State()+"\r\n"+Core.Context());
     foreach(string name in new[]{"config.txt","manager-settings.json","runtime-sha256.json","zapret2-engine-status.json","app-exclusions-status.json"})if(File.Exists(Core.PathOf(name)))Add(zip,name,File.ReadAllText(Core.PathOf(name)));
     var c=Exclusions.Load();Add(zip,"excluded-applications.txt",string.Join("\r\n",(c.Applications??new string[0]).Select(Path.GetFileName)));
-    foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name))){string[] lines=File.ReadLines(Core.PathOf(name)).ToArray();Add(zip,name,string.Join("\r\n",lines.Reverse().Take(300).Reverse()));if(name=="engine-service.log"){string health=string.Join("\r\n",lines.Where(line=>line.Contains(" HEALTH uptime=")).Reverse().Take(672).Reverse());if(health!="")Add(zip,"engine-health-history.txt",health);}}
+    foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name))){DiagnosticLogSelection selected;using(var reader=File.OpenText(Core.PathOf(name)))selected=DiagnosticLogReader.Select(reader);Add(zip,name,string.Join("\r\n",selected.Tail));if(name=="engine-service.log"&&selected.Health.Length>0)Add(zip,"engine-health-history.txt",string.Join("\r\n",selected.Health));}
    }
    if(File.Exists(destination))File.Replace(temporary,destination,null);else File.Move(temporary,destination);
   }finally{if(File.Exists(temporary))File.Delete(temporary);}
