@@ -38,6 +38,7 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('количество дескрипторов и потоков', readme)
         self.assertIn('engine-health-history.txt', readme)
         self.assertIn('последними 672 снимками (до 7 дней)', readme)
+        self.assertIn('версию/сборку Windows, архитектуру и CLR', readme)
 
     def test_readme_explains_optional_discord_and_youtube_modes(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')

@@ -100,11 +100,12 @@ public static class Convenience {
   text=Regex.Replace(text,@"(?i)([a-z][a-z0-9+.-]*://)[^/\s@]+@","$1[REDACTED]@");
   return Regex.Replace(text,@"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[""']?\s*[=:]\s*)(?:""[^""\r\n]*""|[^\s,;]+)","$1[REDACTED]");
  }
+ static string SystemSummary(){var values=new List<string>{"Windows: "+Environment.OSVersion.VersionString,"Architecture: "+(Environment.Is64BitOperatingSystem?"x64":"x86"),"CLR: "+Environment.Version};try{using(var key=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")){if(key!=null){string build=Convert.ToString(key.GetValue("CurrentBuildNumber","unknown"));string revision=Convert.ToString(key.GetValue("UBR",""));values.Add("Build: "+build+(revision==""?"":"."+revision));}}}catch{values.Add("Build: unavailable");}return string.Join("\r\n",values);}
  public static void ExportDiagnostics(string file){
   string destination=Path.GetFullPath(file),directory=Path.GetDirectoryName(destination),temporary=Path.Combine(directory,Path.GetFileName(destination)+"."+Guid.NewGuid().ToString("N")+".tmp");
   try{
    using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))using(var zip=new ZipArchive(stream,ZipArchiveMode.Create)){
-    Add(zip,"summary.txt","Zaper "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nUTC: "+DateTime.UtcNow.ToString("o")+"\r\nСлужба: "+Core.State()+"\r\nИсключения: "+Exclusions.State()+"\r\n"+Core.Context());
+    Add(zip,"summary.txt","Zaper "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\r\nUTC: "+DateTime.UtcNow.ToString("o")+"\r\n"+SystemSummary()+"\r\nСлужба: "+Core.State()+"\r\nИсключения: "+Exclusions.State()+"\r\n"+Core.Context());
     foreach(string name in new[]{"config.txt","manager-settings.json","runtime-sha256.json","zapret2-engine-status.json","app-exclusions-status.json"})if(File.Exists(Core.PathOf(name)))Add(zip,name,File.ReadAllText(Core.PathOf(name)));
     var c=Exclusions.Load();Add(zip,"excluded-applications.txt",string.Join("\r\n",(c.Applications??new string[0]).Select(Path.GetFileName)));
     foreach(string name in new[]{"native-manager.log","engine-service.log","exclusions-service.log"})if(File.Exists(Core.PathOf(name))){string[] lines=File.ReadLines(Core.PathOf(name)).ToArray();Add(zip,name,string.Join("\r\n",lines.Reverse().Take(300).Reverse()));if(name=="engine-service.log"){string health=string.Join("\r\n",lines.Where(line=>line.Contains(" HEALTH uptime=")).Reverse().Take(672).Reverse());if(health!="")Add(zip,"engine-health-history.txt",health);}}
