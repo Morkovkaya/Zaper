@@ -94,11 +94,11 @@ public class MainForm:Form {
   page("Диагностика");
   Add(new Label {Text="Проверьте сеть, доступность сервисов и задержку соединения.",Height=38,ForeColor=UiTheme.Muted});
   Header("Сеть");
-  Row(Button("Проверить подключение",NetworkTests));
+  Row(Button("Проверить подключение",NetworkTests),Button("Экспорт диагностики",ExportDiagnostics,false));
   var diagnosticsPage=panel;var troubleshooting=new FlowLayoutPanel {AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(0),Padding=new Padding(0),Visible=false};Button toolsToggle=null;toolsToggle=Button("Дополнительные инструменты  ▸",()=>{troubleshooting.Visible=!troubleshooting.Visible;toolsToggle.Text=troubleshooting.Visible?"Скрыть дополнительные инструменты  ▾":"Дополнительные инструменты  ▸";},false);Row(toolsToggle);diagnosticsPage.Controls.Add(troubleshooting);panel=troubleshooting;troubleshooting.SizeChanged+=(s,e)=>{foreach(Control c in troubleshooting.Controls)c.Width=Math.Max(350,troubleshooting.ClientSize.Width-24);};
   Header("Автоподбор стратегии");
   Add(new Label {Text="Подбор запускается на главной странице. Здесь доступны отмена и результаты.",Height=38,ForeColor=UiTheme.Muted});
-  Row(Button("Отменить подбор",()=>{if(cancellation!=null){cancellation.Cancel();Log("Запрошена отмена. Дождитесь отката.");}},false),Button("Экспорт диагностики",ExportDiagnostics,false));
+  Row(Button("Отменить подбор",()=>{if(cancellation!=null){cancellation.Cancel();Log("Запрошена отмена. Дождитесь отката.");}},false));
   Row(Button("История и откат",()=>new HistoryForm(path=>Do(async tk=>{await Convenience.RestoreHistory(path,tk);Log("Копия из истории восстановлена");})).Show(this),false));
   Header("Ручной выбор стратегии");
   Add(new Label {Text="Выберите стратегию и примените её к текущему профилю.",Height=32,ForeColor=UiTheme.Muted});
