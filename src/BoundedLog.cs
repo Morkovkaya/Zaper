@@ -11,7 +11,7 @@ internal static class BoundedLog {
  public static void Append(string path,string line){Append(path,line,DefaultMaxBytes,RotationCount);}
  internal static void Append(string path,string line,long maxBytes,int backups){
   if(string.IsNullOrWhiteSpace(path))throw new ArgumentException("Log path is required","path");if(maxBytes<1||maxBytes>int.MaxValue)throw new ArgumentOutOfRangeException("maxBytes");if(backups<0||backups>10)throw new ArgumentOutOfRangeException("backups");if(line==null)return;
-  string full=Path.GetFullPath(path);byte[] bytes=EncodeTail(line+Environment.NewLine,maxBytes);lock(gate){Directory.CreateDirectory(Path.GetDirectoryName(full));if(File.Exists(full)){long length=new FileInfo(full).Length;if(length>0&&length+bytes.LongLength>maxBytes)try{Rotate(full,backups);}catch(IOException){}catch(UnauthorizedAccessException){}}
+  string full=Path.GetFullPath(path);byte[] bytes=EncodeTail(line+Environment.NewLine,maxBytes);lock(gate){Directory.CreateDirectory(Path.GetDirectoryName(full));if(File.Exists(full)){long length=new FileInfo(full).Length;if(length>0&&length+bytes.LongLength>maxBytes)try{Rotate(full,backups);}catch(IOException){return;}catch(UnauthorizedAccessException){return;}}
    using(var stream=new FileStream(full,FileMode.Append,FileAccess.Write,FileShare.ReadWrite|FileShare.Delete))stream.Write(bytes,0,bytes.Length);
   }
  }
