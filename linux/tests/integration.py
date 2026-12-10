@@ -48,12 +48,15 @@ def test_lifecycle(crash):
                 server.bind((address, 0))
                 server.settimeout(3)
                 client.settimeout(3)
+                # Connect the UDP socket so injected or unrelated datagrams
+                # from another peer cannot be mistaken for the echo response.
+                client.connect(server.getsockname())
                 def echo():
                     payload, peer = server.recvfrom(1024)
                     server.sendto(payload, peer)
                 thread = threading.Thread(target=echo)
                 thread.start()
-                client.sendto(b'Linux NFQUEUE echo', server.getsockname())
+                client.send(b'Linux NFQUEUE echo')
                 response = client.recv(1024)
                 assert response == b'Linux NFQUEUE echo', f'{address} returned unexpected UDP response: {response!r}'
                 thread.join(timeout=4)
