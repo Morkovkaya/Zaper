@@ -39,7 +39,8 @@ public static class WindowPlacement {
 public class SavedProfile {public string Name;public Settings Settings;public string[] Applications;public bool ExclusionsEnabled;}
 internal sealed class DiagnosticLogSelection {public string[] Tail,Health;}
 internal static class DiagnosticLogReader {
- public static DiagnosticLogSelection Select(TextReader reader){if(reader==null)throw new ArgumentNullException("reader");var tail=new Queue<string>(300);var health=new Queue<string>(672);string line;while((line=reader.ReadLine())!=null){if(tail.Count==300)tail.Dequeue();tail.Enqueue(line);if(line.StartsWith("HEALTH ",StringComparison.Ordinal)||line.IndexOf(" HEALTH ",StringComparison.Ordinal)>=0){if(health.Count==672)health.Dequeue();health.Enqueue(line);}}return new DiagnosticLogSelection {Tail=tail.ToArray(),Health=health.ToArray()};}
+ public static DiagnosticLogSelection Select(TextReader reader){if(reader==null)throw new ArgumentNullException("reader");var tail=new Queue<string>(300);var health=new Queue<string>(672);string line;while((line=reader.ReadLine())!=null){if(tail.Count==300)tail.Dequeue();tail.Enqueue(line);if(IsHealthSnapshot(line)){if(health.Count==672)health.Dequeue();health.Enqueue(line);}}return new DiagnosticLogSelection {Tail=tail.ToArray(),Health=health.ToArray()};}
+ static bool IsHealthSnapshot(string line){return line.StartsWith("HEALTH uptime=",StringComparison.Ordinal)||line.StartsWith("HEALTH pid=",StringComparison.Ordinal)||line.IndexOf(" HEALTH uptime=",StringComparison.Ordinal)>=0||line.IndexOf(" HEALTH pid=",StringComparison.Ordinal)>=0;}
 }
 internal static class DiagnosticHealthSummary {
  static readonly Regex fields=new Regex(@"(?<key>[A-Za-z][A-Za-z0-9]*)=(?<value>\S+)",RegexOptions.Compiled);
