@@ -30,6 +30,7 @@ static class Program {
   if(args.Length>1&&args[0]=="--test-relay"){return Tests.RunRelayTest(args[1]).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--test-convenience"){return ConvenienceTests.Run(args[1],args.Contains("--integration")).GetAwaiter().GetResult();}
   if(args.Length>1&&args[0]=="--test-diagnostic-log-reader"){return ConvenienceTests.RunDiagnosticLogReaderTest(args[1]);}
+  if(args.Length>1&&args[0]=="--test-exclusion-owner-cache"){return ExclusionTests.RunOwnerCacheTest(args[1]);}
   if(args.Length>1&&args[0]=="--test-repair-batch"){return ConvenienceTests.RunRepairBatchTest(args[1]);}
   if(args.Length>1&&args[0]=="--prepare-target"){Core.Root=Path.GetFullPath(args[1]);if(Directory.Exists(Core.Root))Package.Prepare();return 0;}
   if(args.Length>1&&args[0]=="--test-save-exclusions"){return SaveExclusionTests.Run(args[1]).GetAwaiter().GetResult();}

@@ -21,11 +21,26 @@ public class UpdateForm:Form {
  readonly ComboBox channels=new ComboBox {Name="updateChannel",DropDownStyle=ComboBoxStyle.DropDownList,Width=170};
  Dictionary<string,object> asset;
  Dictionary<string,object> release;
- readonly HttpClient client=new HttpClient {Timeout=TimeSpan.FromSeconds(30)};
+ readonly HttpClient client;
+ string proxyConfigurationError;
  bool closed;
  const string Repo="Morkovkaya/Zaper";
  static readonly System.Text.RegularExpressions.Regex ChannelTag=new System.Text.RegularExpressions.Regex(@"^v(\d+)\.(\d+)\.(\d+)(?:-(beta|canary)\.(\d+))?$",System.Text.RegularExpressions.RegexOptions.Compiled);
  internal const long MaxInstallerBytes=512L*1024*1024;
+
+ internal static Uri ParseHttpProxy(string setting){
+  if(string.IsNullOrWhiteSpace(setting))return null;
+  string value=setting.Trim();
+  var https=System.Text.RegularExpressions.Regex.Match(value,@"(?:^|;)https=([^;]+)",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+  var http=System.Text.RegularExpressions.Regex.Match(value,@"(?:^|;)http=([^;]+)",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+  if(https.Success)value=https.Groups[1].Value.Trim();else if(http.Success)value=http.Groups[1].Value.Trim();
+  if(value.IndexOf('=')>=0||value.StartsWith("socks",StringComparison.OrdinalIgnoreCase))throw new FormatException("Для обновлений поддерживается HTTP/HTTPS proxy; SOCKS и автоматические PAC-настройки требуют системного proxy Windows.");
+  if(!value.Contains("://"))value="http://"+value;
+  Uri uri;if(!Uri.TryCreate(value,UriKind.Absolute,out uri)||!(uri.Scheme==Uri.UriSchemeHttp||uri.Scheme==Uri.UriSchemeHttps)||string.IsNullOrWhiteSpace(uri.Host)||uri.Port<1)throw new FormatException("Не удалось разобрать адрес HTTP/HTTPS proxy для обновлений.");
+  return uri;
+ }
+ internal static HttpClientHandler CreateUpdateHandler(string setting){var handler=new HttpClientHandler {UseProxy=true};if(!string.IsNullOrWhiteSpace(setting))handler.Proxy=new WebProxy(ParseHttpProxy(setting));return handler;}
+ internal static HttpClient CreateUpdateClient(string setting,out string error){try{error=null;return new HttpClient(CreateUpdateHandler(setting)) {Timeout=TimeSpan.FromSeconds(30)};}catch(FormatException e){error=e.Message;return new HttpClient(new HttpClientHandler {UseProxy=true}) {Timeout=TimeSpan.FromSeconds(30)};}}
 
  public static string ChannelOf(string tag){var match=ChannelTag.Match(tag??"");return !match.Success?null:(match.Groups[4].Success?match.Groups[4].Value:"release");}
  static string LoadChannel(){try{using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Zaper")){string value=key==null?null:Convert.ToString(key.GetValue("UpdateChannel"));return value=="beta"||value=="canary"?value:"release";}}catch{return "release";}}
@@ -72,9 +87,10 @@ public class UpdateForm:Form {
   }
   return "Не удалось проверить GitHub: "+(string.IsNullOrWhiteSpace(error.Message)?"неизвестная ошибка":error.Message);
  }
- static string TlsFailure(Exception error,bool certificate){string detail=System.Text.RegularExpressions.Regex.Replace(error==null?"":(error.Message??""),@"\s+"," ").Trim();if(detail.Length>240)detail=detail.Substring(0,240)+"…";return (certificate?"Сертификат TLS GitHub или proxy не прошёл проверку доверия.":"Не удалось согласовать защищённое TLS-соединение с GitHub.")+(detail==""?"":" Подробности: "+detail)+" Проверьте дату и время Windows, настройки proxy и сертификаты. Для ручного обновления откройте «Другие действия → Открыть Releases», скачайте установщик, сверьте SHA-256 и запустите его поверх текущей версии.";}
+ static string TlsFailure(Exception error,bool certificate){string detail=System.Text.RegularExpressions.Regex.Replace(error==null?"":(error.Message??""),@"\s+"," ").Trim();if(detail.Length>240)detail=detail.Substring(0,240)+"…";string route="";try{string proxy=Core.Proxy();route=proxy==""?" Запрос выполнялся без включённого proxy приложения.":" Запрос направлялся через настроенный HTTP proxy.";}catch{}return (certificate?"Сертификат TLS GitHub или proxy не прошёл проверку доверия.":"Не удалось согласовать защищённое TLS-соединение с GitHub.")+(detail==""?"":" Подробности: "+detail)+route+" Проверьте доступность GitHub по выбранному маршруту, системное время Windows и доверенные сертификаты. Проверка сертификатов не отключалась. Для ручного обновления откройте «Другие действия → Открыть Releases», скачайте установщик, сверьте SHA-256 и запустите его поверх текущей версии.";}
 
  public UpdateForm(){
+  client=CreateUpdateClient(Core.Proxy(),out proxyConfigurationError);
   Text="Обновление приложения";Size=new Size(850,580);StartPosition=FormStartPosition.CenterParent;Padding=new Padding(18);
   var top=new FlowLayoutPanel {Dock=DockStyle.Top,Height=170};
   top.Controls.Add(new Label {Text="Публичный репозиторий: "+Repo+". Токен для проверки и скачивания релиза не нужен.",Width=790,Height=35});
@@ -100,6 +116,7 @@ public class UpdateForm:Form {
  }
 
  async Task Check(){
+  if(proxyConfigurationError!=null){details.Text="Не удалось проверить GitHub: "+proxyConfigurationError;return;}
   asset=null;release=null;SetNetworkBusy(true);
   try{
    string channel=Convert.ToString(channels.SelectedIndex==1?"beta":channels.SelectedIndex==2?"canary":"release");
@@ -122,6 +139,7 @@ public class UpdateForm:Form {
  }
 
  async Task Download(){
+  if(proxyConfigurationError!=null){details.Text="Не удалось скачать установщик: "+proxyConfigurationError;return;}
   if(!HasVerifiedInstaller(asset))return;
   using(var picker=new SaveFileDialog {FileName=Path.GetFileName(Convert.ToString(asset["name"])),Filter="Установщик (*.exe)|*.exe"}){
    if(picker.ShowDialog(this)!=DialogResult.OK)return;
