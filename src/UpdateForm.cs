@@ -78,6 +78,7 @@ public class UpdateForm:Form {
   Text="Обновление приложения";Size=new Size(850,580);StartPosition=FormStartPosition.CenterParent;Padding=new Padding(18);
   var top=new FlowLayoutPanel {Dock=DockStyle.Top,Height=170};
   top.Controls.Add(new Label {Text="Публичный репозиторий: "+Repo+". Токен для проверки и скачивания релиза не нужен.",Width=790,Height=35});
+  top.Controls.Add(new Label {Name="appVersion",Text="Версия приложения: "+Program.Version,Width=790,Height=22});
   channels.Items.AddRange(new object[]{"Release","Beta","Canary"});string savedChannel=LoadChannel();channels.SelectedIndex=savedChannel=="beta"?1:savedChannel=="canary"?2:0;
   var channelLabel=new Label {Text="Канал обновлений:",AutoSize=true,Padding=new Padding(0,7,0,0)};top.Controls.Add(channelLabel);top.Controls.Add(channels);
   top.Controls.Add(new Label {Name="channelWarning",Text="Beta и Canary могут содержать ошибки; Release остаётся стабильным каналом.",Width=790,Height=22});
