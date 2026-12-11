@@ -61,6 +61,8 @@ class DocumentationTests(unittest.TestCase):
         update = readme.split('## Обновление', 1)[1].split('## Диагностика', 1)[0]
         self.assertIn('TLS', update)
         self.assertIn('3.8.32', update)
+        self.assertIn('3.8.34', update)
+        self.assertIn('HTTP/HTTPS proxy', update)
         self.assertIn('запустите его поверх текущей установки', update)
         self.assertIn('SHA-256', update)
 
