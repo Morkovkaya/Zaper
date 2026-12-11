@@ -129,8 +129,12 @@ class ChannelReleaseTests(unittest.TestCase):
             for name in ('src/AssemblyInfo.cs','installer/setup.iss','linux/zaper_version.py'):
                 target=root/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(channel.Path(__file__).resolve().parents[2]/name,target)
             stable_windows = re.search(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)',(root/'src/AssemblyInfo.cs').read_text()).group(1)
+            stable_linux_text=(channel.Path(__file__).resolve().parents[2]/'linux'/'zaper_version.py').read_text()
+            stable_linux_app=re.search(r"^APP_VERSION\s*=\s*'([^']+)'",stable_linux_text,re.M).group(1)
+            stable_linux_suffix=re.search(r"^VERSION\s*=\s*APP_VERSION\s*\+\s*'([^']+)'",stable_linux_text,re.M).group(1)
             result=channel.prepare(root,'canary',123)
-            self.assertEqual(result,dict(windows_version=stable_windows+'-canary.123',linux_version='3.8.1-linux.8-canary.123',linux_bundle='Zaper-3.8.1-linux.8-canary.123'))
+            expected_linux=stable_linux_app+stable_linux_suffix+'-canary.123'
+            self.assertEqual(result,dict(windows_version=stable_windows+'-canary.123',linux_version=expected_linux,linux_bundle='Zaper-'+expected_linux))
             setup=(root/'installer/setup.iss').read_text()
             self.assertIn('AppVersion='+stable_windows+'-canary.123',setup)
             self.assertIn('OutputBaseFilename=Zapret2Manager-Setup-'+stable_windows+'-canary.123-x64',setup)
@@ -138,7 +142,7 @@ class ChannelReleaseTests(unittest.TestCase):
             self.assertIn("else Result := '{835F617D-7E48-4C26-B268-E5E20F504AB2}'",setup)
             self.assertIn(r'DefaultDirName={commonappdata}\zapret2',setup)
             self.assertIn('AssemblyVersion("'+stable_windows+'.0")',(root/'src/AssemblyInfo.cs').read_text())
-            self.assertIn("VERSION = APP_VERSION + '-linux.8-canary.123'",(root/'linux/zaper_version.py').read_text())
+            self.assertIn("VERSION = APP_VERSION + '"+stable_linux_suffix+"-canary.123'",(root/'linux/zaper_version.py').read_text())
 
     def test_publish_requires_both_tested_artifacts_and_publishes_prereleases_only(self):
         calls=[]
