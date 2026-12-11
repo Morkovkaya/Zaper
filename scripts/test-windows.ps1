@@ -122,7 +122,7 @@ Run-Suite "$target\app\Zapret2Manager.exe" '--test-update-channels' $installedUp
 $installedUpdateText = Get-Content $installedUpdateReport -Raw
 if ($installedUpdateText -match '(?m)^FAIL:' -or $installedUpdateText -notmatch 'PASS') { throw "Failed installed update report:`n$installedUpdateText" }
 $licenseRoot = Join-Path $target 'licenses'
-$requiredLicenses = @('Zapret2Manager-MIT.txt', 'zapret2.txt', 'WinDivert.txt', 'Cygwin.html', 'curl.txt', 'OpenSSL.txt', 'nghttp2.txt', 'nghttp3.txt', 'Flowseal-wssize-MIT.txt', 'SOURCES.txt')
+$requiredLicenses = @('Zapret2Manager-MIT.txt', 'zapret2.txt', 'WinDivert.txt', 'Cygwin.html', 'Cygwin-COPYING.txt', 'Cygwin-COPYING.LIB.txt', 'curl.txt', 'OpenSSL.txt', 'nghttp2.txt', 'nghttp3.txt', 'Flowseal-wssize-MIT.txt', 'SOURCES.txt')
 $licenseResults = foreach ($name in $requiredLicenses) {
     $path = Join-Path $licenseRoot $name
     if ((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-Item -LiteralPath $path).Length -gt 0) { "PASS: installed license file $name" }

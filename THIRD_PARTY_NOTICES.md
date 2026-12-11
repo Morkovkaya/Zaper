@@ -7,7 +7,7 @@
 - zapret2 / winws2 и Lua-библиотеки: `zapret2.txt`.
 - YouTube WS retry/compensation Lua helpers from Flowseal 2.0.0: `Flowseal-wssize-MIT.txt`.
 - WinDivert: `WinDivert.txt`.
-- Cygwin и его библиотеки: `Cygwin.html` и ссылки в `SOURCES.txt`.
+- Cygwin: `Cygwin.html` со ссылками на включённые офлайн-тексты `Cygwin-COPYING.txt` (GPLv3) и `Cygwin-COPYING.LIB.txt` (LGPLv3); происхождение и источники пакетов — в `SOURCES.txt`.
 - curl: `curl.txt`.
 - OpenSSL: `OpenSSL.txt`.
 - nghttp2: `nghttp2.txt`.
