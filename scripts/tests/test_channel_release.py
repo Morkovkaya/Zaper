@@ -16,6 +16,35 @@ channel=importlib.util.module_from_spec(spec);spec.loader.exec_module(channel)
 
 
 class ChannelReleaseTests(unittest.TestCase):
+    def test_publish_retries_upload_when_new_draft_is_temporarily_not_found(self):
+        calls=[];uploads={}
+        versions=('3.8.33-canary.269','3.8.1-linux.8-canary.269')
+        names=(f'Zapret2Manager-Setup-{versions[0]}-x64.exe',f'Zaper-{versions[1]}-universal.tar.gz')
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);files={}
+            for name in names:
+                path=root/name;path.write_bytes(name.encode());files[name]=path
+            def gh(*args):
+                calls.append(args)
+                if args[0]=='api':return json.dumps([[]])
+                if args[:2]==('release','upload'):
+                    tag=args[2];uploads[tag]=uploads.get(tag,0)+1
+                    if uploads[tag]==1:raise RuntimeError('release not found')
+                    return ''
+                if args[:2]==('release','view'):
+                    tag=args[2];artifact=files[names[0] if tag.startswith('v3.8.33-') else names[1]]
+                    checksum=artifact.parent/f'SHA256-{tag[1:]}.txt'
+                    assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (artifact,checksum)]
+                    return json.dumps(dict(assets=assets))
+                return ''
+            with patch('pathlib.Path.read_text',return_value='# History\n\n## Не выпущено\n- Diagnostics.\n'):
+                with patch.object(channel.time,'sleep') as sleep:
+                    result=channel.publish(root,'owner/repo','commit-sha','canary',269,*versions,gh)
+        self.assertEqual(result,['v3.8.33-canary.269','v3.8.1-linux.8-canary.269'])
+        self.assertEqual(uploads,{'v3.8.33-canary.269':2,'v3.8.1-linux.8-canary.269':2})
+        self.assertEqual(sleep.call_count,2)
+        self.assertEqual(len([call for call in calls if call[:2]==('release','edit')]),2)
+
     def test_validate_canary_cli_passes_github_token_to_validator(self):
         output = StringIO()
         with patch.dict(os.environ, {'GH_TOKEN': 'fixture-token'}):

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 
 if str(Path(__file__).resolve().parent) not in sys.path:
@@ -126,6 +127,19 @@ def gh(*args):
     return result.stdout
 
 
+def upload_preview_asset(run, tag, artifact, checksum, repo):
+    args = ('release', 'upload', tag, str(artifact), str(checksum), '--repo', repo, '--clobber')
+    for attempt in range(4):
+        try:
+            return run(*args)
+        except RuntimeError as error:
+            message = str(error).lower()
+            missing_release = 'release not found' in message or ('404' in message and 'not found' in message)
+            if not missing_release or attempt == 3:
+                raise
+            time.sleep(min(2 ** attempt, 4))
+
+
 def publish(directory, repo, commit, channel, sequence, windows_version, linux_version, run=gh):
     if channel not in CHANNELS: raise ValueError('Only Canary and Beta are preview channels')
     if not re.fullmatch(r'[1-9]\d{0,7}', str(sequence)): raise ValueError('Invalid preview sequence')
@@ -163,7 +177,7 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
             if start_tag:
                 create_args.extend(['--generate-notes', '--notes-start-tag', start_tag])
             run(*create_args)
-        run('release', 'upload', tag, str(artifact), str(checksum), '--repo', repo, '--clobber')
+        upload_preview_asset(run, tag, artifact, checksum, repo)
         assets = json.loads(run('release', 'view', tag, '--repo', repo, '--json', 'assets'))['assets']
         for expected_path in (artifact, checksum):
             expected = 'sha256:' + hashlib.sha256(expected_path.read_bytes()).hexdigest()
