@@ -62,6 +62,8 @@ class WorkflowActionTests(unittest.TestCase):
         workflow=(root/'.github'/'workflows'/'build.yml').read_text()
         self.assertRegex(workflow,r"(?m)^  publish-preview:\n    if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs/heads/main' && \(inputs\.release_channel == 'canary' \|\| inputs\.release_channel == 'beta'\)$")
         self.assertRegex(workflow,r"(?m)^  publish:\n    if: github\.event_name == 'push' && github\.ref == 'refs/heads/main'$")
+        self.assertRegex(workflow,r'(?ms)^  publish-preview:.*?^    permissions:\n      contents: write\n      issues: read$')
+        self.assertRegex(workflow,r'(?ms)^  publish:.*?^    permissions:\n      contents: write\n      issues: read$')
         self.assertRegex(workflow,r'(?m)^      release_channel:\n(?:.*\n){0,4}        options: \[verify, canary, beta\]$')
         readme=(root/'README.md').read_text(encoding='utf-8')
         self.assertIn('Запуск workflow с другой ветки может собрать артефакты, но не публикует релиз.',readme)

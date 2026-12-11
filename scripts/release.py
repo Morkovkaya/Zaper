@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / 'scripts') not in sys.path:
     sys.path.insert(0, str(ROOT / 'scripts'))
-from release_notes import find_notes_start_tag, user_change_section
+from release_notes import find_notes_start_tag, issue_20_is_open, known_issues_section, user_change_section
 
 
 def metadata(root=ROOT):
@@ -33,7 +33,7 @@ def gh(*args):
     return result.stdout
 
 
-def publish(directory, repo, commit, run=gh):
+def publish(directory, repo, commit, run=gh, issue_20_open=False):
     versions = metadata()
     pages = json.loads(run('api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
     releases = [item for page in pages for item in page]
@@ -55,7 +55,7 @@ def publish(directory, repo, commit, run=gh):
         checksum.write_text(hashlib.sha256(artifact.read_bytes()).hexdigest()+'  '+name+'\n')
         if not existing:
             create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--title', 'Zaper '+version,
-                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\n{user_change_section((ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))}\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
+                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\n{user_change_section((ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))}\n\n{known_issues_section(issue_20_open)}\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
             start_tag = find_notes_start_tag(releases, platform, version)
             if start_tag:
                 create_args.extend(['--generate-notes', '--notes-start-tag', start_tag])
@@ -90,5 +90,6 @@ if __name__=='__main__':
     if sys.argv[1:] == ['metadata']:
         for key,value in metadata().items(): print(f'{key}={value}')
     elif len(sys.argv)==5 and sys.argv[1]=='publish':
-        publish(sys.argv[2], sys.argv[3], sys.argv[4])
+        issue_20_open = issue_20_is_open(sys.argv[3], gh)
+        publish(sys.argv[2], sys.argv[3], sys.argv[4], issue_20_open=issue_20_open)
     else: raise SystemExit('Usage: release.py metadata | publish ARTIFACTS REPO COMMIT')

@@ -18,6 +18,22 @@ def user_change_section(changelog):
     return 'Изменения для пользователей:\n' + '\n'.join('- ' + change for change in changes)
 
 
+def known_issues_section(issue_20_open):
+    if issue_20_open:
+        return ('Известные проблемы:\n'
+                '- Открытый [issue #20](https://github.com/Morkovkaya/Zaper/issues/20): по сообщению пользователя, '
+                'после 13–15 часов работы TCP-соединения перестают устанавливаться. '
+                'Причина и исправление не подтверждены; диагностические данные пока не приложены.')
+    return 'Известные проблемы: см. открытые [Issues](https://github.com/Morkovkaya/Zaper/issues).'
+
+
+def issue_20_is_open(repo, run):
+    state = run('api', f'repos/{repo}/issues/20', '--jq', '.state').strip()
+    if state not in ('open', 'closed'):
+        raise RuntimeError('Could not verify the state of known issue #20')
+    return state == 'open'
+
+
 def _version_key(tag, platform):
     if platform == 'windows':
         match = re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)(?:-(canary|beta)\.(\d+))?', tag)

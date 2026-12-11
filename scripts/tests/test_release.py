@@ -120,7 +120,7 @@ class ReleaseTests(unittest.TestCase):
                 if path.name=='CHANGELOG.md':return changelog
                 return original_read_text(path,*args,**kwargs)
             with patch.object(release,'ROOT',Path(temp)),patch.object(Path,'read_text',read_text):
-                self.assertEqual(len(release.publish(temp,'repo','commit',gh)),2)
+                self.assertEqual(len(release.publish(temp,'repo','commit',gh,issue_20_open=True)),2)
             edits=[call for call in calls if call[:2]==('release','edit')]
             self.assertEqual([call[-1] for call in edits],['--latest=true','--latest=false'])
             self.assertEqual(len([call for call in calls if call[:2]==('release','create')]),1)
@@ -129,3 +129,5 @@ class ReleaseTests(unittest.TestCase):
             notes=create[create.index('--notes')+1]
             self.assertIn('Изменения для пользователей:',notes)
             self.assertIn('Восстановление runtime теперь сначала готовит файлы',notes)
+            self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)',notes)
+            self.assertIn('Причина и исправление не подтверждены',notes)

@@ -190,6 +190,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      issues: read
     concurrency:
       group: publish-releases
       cancel-in-progress: false
@@ -220,6 +221,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      issues: read
     concurrency:
       group: publish-releases
       cancel-in-progress: false
