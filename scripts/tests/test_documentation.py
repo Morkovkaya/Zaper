@@ -46,9 +46,10 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('Журнал службы ограничен 4 МиБ и хранит два предыдущих ротационных файла', readme)
         self.assertIn('экспорт объединяет текущий и существующие ротационные журналы по времени', readme)
         self.assertIn('версию/сборку Windows, архитектуру и CLR', readme)
-        self.assertIn('агрегированное количество системных TCP-соединений', readme)
-        self.assertIn('сравнением TCP-счётчиков в начале и конце периода', readme)
-        self.assertIn('максимумами по состояниям с временными отметками', readme)
+        self.assertIn('UDP-счётчики IPv4/IPv6', readme)
+        self.assertIn('сравнением TCP/UDP-счётчиков за период', readme)
+        self.assertIn('могут включать трафик других приложений', readme)
+        self.assertIn('максимумами TCP-состояний с временными отметками', readme)
         self.assertIn('Адреса и порты соединений не сохраняются', readme)
 
     def test_readme_explains_optional_discord_and_youtube_modes(self):
