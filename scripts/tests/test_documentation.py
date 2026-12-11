@@ -8,6 +8,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_published_versions_have_archived_changelog_sections(self):
+        changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertRegex(changelog, r'(?m)^## Изменения 3\.8\.34 / Linux 3\.8\.1-linux\.9$')
+        unreleased = changelog.split('## Не выпущено', 1)[1].split('## ', 1)[0].strip()
+        self.assertEqual(unreleased, '')
+
     def test_platform_readmes_match_published_artifact_versions(self):
         assembly = (ROOT / 'src' / 'AssemblyInfo.cs').read_text(encoding='utf-8')
         windows_version = re.search(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)', assembly).group(1)
