@@ -1,0 +1,31 @@
+name: Documentation checks
+on:
+  push:
+    branches: [main, 'feat/**', 'docs/**']
+    paths:
+      - README.md
+      - CHANGELOG.md
+      - linux/README.md
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - scripts/tests/test_documentation.py
+      - .github/workflows/docs.yml
+  pull_request:
+    paths:
+      - README.md
+      - CHANGELOG.md
+      - linux/README.md
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - scripts/tests/test_documentation.py
+      - .github/workflows/docs.yml
+permissions:
+  contents: read
+jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate user documentation
+        run: python3 -m unittest scripts.tests.test_documentation -v
