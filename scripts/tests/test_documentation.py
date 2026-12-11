@@ -38,11 +38,11 @@ class DocumentationTests(unittest.TestCase):
 
     def test_readme_explains_engine_health_telemetry_for_long_running_failures(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
-        self.assertIn('каждые 15 минут', readme)
+        self.assertIn('каждые 5 минут', readme)
         self.assertIn('рабочую и частную память', readme)
         self.assertIn('количество дескрипторов и потоков', readme)
         self.assertIn('engine-health-history.txt', readme)
-        self.assertIn('до 672 health-снимков (до 7 дней)', readme)
+        self.assertIn('до 2016 health-снимков (до 7 дней)', readme)
         self.assertIn('Журнал службы ограничен 4 МиБ и хранит два предыдущих ротационных файла', readme)
         self.assertIn('экспорт объединяет текущий и существующие ротационные журналы по времени', readme)
         self.assertIn('версию/сборку Windows, архитектуру и CLR', readme)
