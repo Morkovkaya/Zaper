@@ -68,5 +68,19 @@ class WorkflowActionTests(unittest.TestCase):
         readme=(root/'README.md').read_text(encoding='utf-8')
         self.assertIn('Запуск workflow с другой ветки может собрать артефакты, но не публикует релиз.',readme)
 
+    def test_documentation_only_changes_skip_packaging_workflow_and_run_docs_checks(self):
+        root=Path(__file__).resolve().parents[2]
+        build=(root/'.github'/'workflows'/'build.yml').read_text(encoding='utf-8')
+        docs=(root/'.github'/'workflows'/'docs.yml').read_text(encoding='utf-8')
+        paths=('README.md','CHANGELOG.md','linux/README.md','docs/**','.github/ISSUE_TEMPLATE/**','scripts/tests/test_documentation.py')
+        self.assertRegex(build,r'(?ms)^  push:\n(?:.*\n){0,4}    paths-ignore:')
+        self.assertRegex(build,r'(?ms)^  pull_request:\n    paths-ignore:')
+        for path in paths:
+            self.assertIn(path,build)
+            self.assertIn(path,docs)
+        self.assertIn('python3 -m unittest scripts.tests.test_documentation -v',docs)
+        self.assertIn('permissions:\n  contents: read',docs)
+        self.assertRegex(docs,r'uses:\s+actions/checkout@[0-9a-f]{40}\s+#\s+v7\.0\.1')
+
 
 if __name__=='__main__': unittest.main()

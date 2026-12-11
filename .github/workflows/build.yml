@@ -2,7 +2,21 @@ name: Build and verify
 on:
   push:
     branches: [main, 'feat/**']
+    paths-ignore:
+      - README.md
+      - CHANGELOG.md
+      - linux/README.md
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - scripts/tests/test_documentation.py
   pull_request:
+    paths-ignore:
+      - README.md
+      - CHANGELOG.md
+      - linux/README.md
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - scripts/tests/test_documentation.py
   workflow_dispatch:
     inputs:
       windows_ref:
