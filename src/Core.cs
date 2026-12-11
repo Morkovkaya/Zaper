@@ -79,7 +79,7 @@ public static class Core {
   if(Path.GetFileName(s.DiscordFake)!=s.DiscordFake || !File.Exists(PathOf("files\\"+s.DiscordFake)))s.DiscordFake="ACTIVE_DISCORD_UDP.bin";
   if(Path.GetFileName(s.GameFake)!=s.GameFake || !File.Exists(PathOf("files\\"+s.GameFake)))s.GameFake="ACTIVE_GAME_UDP.bin";
   foreach(string fake in new[]{s.DiscordFake,s.GameFake}) if(!File.Exists(PathOf("files\\"+fake)))throw new ArgumentException("Файл фейка отсутствует: "+fake);
-  string text=baseText??File.ReadAllText(PathOf("manager-base.txt"));
+  string text=EnsureDiscordMediaProfile(baseText??File.ReadAllText(PathOf("manager-base.txt")));
   if(s.DiscordVoiceMode=="flowseal-exp"){
    string pattern=@"(?m)^--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\s*\r?\n--out-range=-n4 --payload=all\r?\n--lua-desync=fake:blob=quic_google:repeats=4\r?\n--lua-desync=fake:blob=discord_udp:repeats=4\r?\n--new\r?\n--filter-l7=stun,discord\s*\r?\n\s*--payload=stun,discord_ip_discovery\s*\r?\n\s*--lua-desync=fake:blob=0x0+:repeats=2";
    string replacement="--filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun,unknown\r\n--out-range=a --payload=discord_ip_discovery,stun\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300\r\n--out-range=-n4\r\n--payload=unknown\r\n--lua-desync=fake:blob=quic_google2:repeats=6\r\n--lua-desync=fake:blob=quic_google3:repeats=1\r\n--lua-desync=udplen:increment=32:min=1200:max=1300";
@@ -89,8 +89,8 @@ public static class Core {
   }
   text=text.Replace("files\\ACTIVE_DISCORD_UDP.bin","files\\"+s.DiscordFake);
   foreach(string blob in new[]{"quic_google","discord_udp"})text=text.Replace("--lua-desync=fake:blob="+blob+":repeats=4","--lua-desync=fake:blob="+blob+":repeats=4:payload=all");
-  string ex="--hostlist-exclude="+Quote(PathOf("lists\\list-exclude.txt"))+" --hostlist-exclude="+Quote(PathOf("lists\\list-exclude-user.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude-user.txt"));
-  string gameEx="--ipset-exclude="+Quote(PathOf("lists\\ipset-exclude.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude-user.txt"));
+  string ex="--hostlist-exclude="+Quote(PathOf("lists\\list-exclude.txt"))+" --hostlist-exclude="+Quote(PathOf("lists\\list-exclude-user.txt"))+" --hostlist-exclude-domains=discord.media --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude-user.txt"));
+  string gameEx="--hostlist-exclude-domains=discord.media --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude.txt"))+" --ipset-exclude="+Quote(PathOf("lists\\ipset-exclude-user.txt"));
   string scope=s.IPSet=="loaded"?"--ipset="+Quote(PathOf("lists\\ipset-all.txt")):"";
   if(s.IPSet!="none") {
    text+="\r\n--new\r\n--filter-tcp=80,443,8443 "+scope+" "+ex+" --out-range=-d10 --payload=tls_client_hello,http_req\r\n--lua-desync=fake:blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=4\r\n--lua-desync=multisplit:pos=1:seqovl=480:seqovl_pattern=stun2:tcp_ts_up\r\n--new\r\n--filter-udp=443 "+scope+" "+ex+" --payload=quic_initial --lua-desync=fake:blob=quic_google:repeats=11\r\n";
@@ -108,6 +108,13 @@ public static class Core {
   }
   foreach(string part in new[]{"blob=tls_max:tcp_ts=-600000:tcp_ts_up:repeats=8","pos=1:seqovl=664:seqovl_pattern=tls_max:tcp_ts_up","blob=quic_google:repeats=5","blob=game_udp:repeats=5"})text=text.Replace(part,part+":payload=all");
   return EnsureBlobs(text);
+ }
+ static string EnsureDiscordMediaProfile(string text) {
+  var workflow=Regex.Match(text,@"(?m)^--wf-tcp-out=([^\r\n]*)");string[] mediaPorts={"2053","2083","2087","2096","8443"};if(text.Contains("--name=\"Discord Media\"")||!workflow.Success||!workflow.Groups[1].Value.Split(',').Any(port=>mediaPorts.Contains(port.Trim())||port.Trim()=="1024-65535"||port.Trim()=="*"))return text;
+  var generic=Regex.Match(text,@"(?m)^--filter-tcp=443,2053,2083,2087,2096,8443 --filter-l7=tls[^\r\n]*");
+  if(generic.Success&&!generic.Value.Contains("--hostlist-exclude-domains=discord.media"))text=text.Substring(0,generic.Index)+generic.Value+" --hostlist-exclude-domains=discord.media"+text.Substring(generic.Index+generic.Length);
+  string profile="--name=\"Discord Media\"\r\n--filter-tcp=2053,2083,2087,2096,8443\r\n--hostlist-domains=discord.media\r\n--payload=tls_client_hello\r\n--lua-desync=fake:blob=tls_google:tcp_ts=-600000:repeats=8\r\n--lua-desync=multisplit:pos=1:seqovl=681:seqovl_pattern=tls_google";
+  string trimmed=text.TrimEnd();string separator=trimmed.EndsWith("--new",StringComparison.Ordinal)?"\r\n":"\r\n--new\r\n";return trimmed+separator+profile+"\r\n";
  }
  public static async Task Validate(string text,CancellationToken token) {
   string f=PathOf("native-check-"+Guid.NewGuid().ToString("N")+".txt");File.WriteAllText(f,"--dry-run\r\n--wf-dup-check=0\r\n"+text,Encoding.ASCII);

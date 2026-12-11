@@ -39,6 +39,11 @@ https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0/bin
 The profile keeps the `--out-range=-n4` scope on unknown UDP payload handling.
 Copyright (c) 2024-2026 Flowseal; MIT License in `Flowseal-wssize-MIT.txt`.
 
+The Discord Media TCP profile adapts the `Discord Media` rules in Flowseal's
+2.0.0 release and uses the existing `tls_clienthello_www_google_com.bin` blob:
+https://github.com/Flowseal/zapret-discord-youtube/blob/2.0.0/general%20(EXP).bat
+Copyright (c) 2024-2026 Flowseal; MIT License in `Flowseal-wssize-MIT.txt`.
+
 The application source code is included in the app directory. Build with
 the Windows .NET Framework C# compiler, references System.Windows.Forms,
 System.Drawing, System.ServiceProcess and System.Web.Extensions.
