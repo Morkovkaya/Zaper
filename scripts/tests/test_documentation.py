@@ -61,10 +61,12 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('Экспорт объединяет обе истории без дублей', readme)
         self.assertIn('версию/сборку Windows, архитектуру и CLR', readme)
         self.assertIn('UDP-счётчики IPv4/IPv6', readme)
-        self.assertIn('сравнению TCP/UDP-счётчиков за период', readme)
+        self.assertIn('счётчики ошибок/отброшенных IP-пакетов активных сетевых интерфейсов', readme)
+        self.assertIn('имена сетевых интерфейсов не сохраняются', readme)
+        self.assertIn('сравнению TCP/UDP/IP-счётчиков за период', readme)
         self.assertIn('могут включать трафик других приложений', readme)
         self.assertIn('максимумами TCP-состояний с временными отметками', readme)
-        self.assertIn('Адреса и порты соединений не сохраняются', readme)
+        self.assertIn('Адреса и порты соединений и имена сетевых интерфейсов не сохраняются', readme)
 
     def test_readme_explains_optional_discord_and_youtube_modes(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
