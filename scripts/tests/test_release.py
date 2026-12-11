@@ -107,14 +107,14 @@ class ReleaseTests(unittest.TestCase):
                 path=Path(temp)/name;path.write_bytes(name.encode());assets[name]=path
             def gh(*args):
                 calls.append(args)
-                if args[0]=='api':return json.dumps([[dict(tag_name='v'+versions['windows'],draft=True,target_commitish='commit'),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]])
+                if args[0]=='api':return json.dumps([[dict(tag_name='v'+versions['windows'],draft=True,target_commitish='commit'),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False,body='Изменения для пользователей:\n- Ранее опубликованная заметка.\nИзвестные проблемы:\nНет.')]])
                 if args[:2]==('release','view'):
                     name=next(name for name in assets if args[2][1:] in name)
                     path=assets[name]
                     checksum=path.parent/f"SHA256-{args[2][1:]}.txt"
                     return json.dumps(dict(assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (path,checksum)]))
                 return ''
-            changelog='# История изменений\n\n## Не выпущено\n- Восстановление runtime теперь сначала готовит файлы.\n'
+            changelog='# История изменений\n\n## Не выпущено\n- Ранее опубликованная заметка.\n- Восстановление runtime теперь сначала готовит файлы.\n'
             original_read_text=Path.read_text
             def read_text(path,*args,**kwargs):
                 if path.name=='CHANGELOG.md':return changelog
@@ -129,5 +129,6 @@ class ReleaseTests(unittest.TestCase):
             notes=create[create.index('--notes')+1]
             self.assertIn('Изменения для пользователей:',notes)
             self.assertIn('Восстановление runtime теперь сначала готовит файлы',notes)
+            self.assertNotIn('Ранее опубликованная заметка',notes)
             self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)',notes)
             self.assertIn('Причина и исправление не подтверждены',notes)

@@ -41,6 +41,25 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertNotIn('Старое изменение', section)
         self.assertNotIn('Изменения для пользователей:', section)
 
+    def test_preview_notes_include_only_changes_not_in_previous_same_channel_release(self):
+        changelog = '''# История изменений
+
+## Не выпущено
+- Уже включённое исправление.
+- Новое исправление Discord.
+'''
+        previous = '''Канал: Canary
+Изменения для пользователей:
+- Уже включённое исправление.
+Известные проблемы:
+- Причина не подтверждена.
+## What's Changed
+* A previous PR
+'''
+        self.assertEqual(
+            release_notes.user_change_section(changelog, previous),
+            'Изменения для пользователей:\n- Новое исправление Discord.')
+
     def test_known_issue_notes_describe_open_long_run_tcp_report_without_claiming_a_cause(self):
         notes = release_notes.known_issues_section(issue_20_open=True)
         self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)', notes)

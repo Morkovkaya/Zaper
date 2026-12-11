@@ -54,9 +54,12 @@ def publish(directory, repo, commit, run=gh, issue_20_open=False):
         checksum = artifact.parent/f'SHA256-{version}.txt'
         checksum.write_text(hashlib.sha256(artifact.read_bytes()).hexdigest()+'  '+name+'\n')
         if not existing:
-            create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--title', 'Zaper '+version,
-                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\n{user_change_section((ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))}\n\n{known_issues_section(issue_20_open)}\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
             start_tag = find_notes_start_tag(releases, platform, version)
+            previous_release = next((item for item in releases if start_tag and item.get('tag_name') == start_tag), None)
+            user_changes = user_change_section((ROOT/"CHANGELOG.md").read_text(encoding="utf-8"),
+                                               previous_release.get('body') if previous_release else None)
+            create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--title', 'Zaper '+version,
+                           '--notes', f'Автоматический выпуск из проверенной сборки {commit}.\nWindows и Linux: все обязательные проверки CI пройдены.\nПроверяйте SHA256 перед ручной установкой.\n\n{user_changes}\n\n{known_issues_section(issue_20_open)}\n\nLinux: распакуйте архив и выполните `sudo ./install.sh install --with-deps`. Дальнейшие обновления: Обслуживание → Релизы / обновление приложения → Установить обновление. Настройки и состояние службы сохраняются.']
             if start_tag:
                 create_args.extend(['--generate-notes', '--notes-start-tag', start_tag])
             run(*create_args)

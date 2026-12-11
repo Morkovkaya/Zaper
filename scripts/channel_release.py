@@ -167,9 +167,11 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
         title = f'Zaper {platform} {channel.title()} {tag[1:]}'
         published_at = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
         start_tag = find_notes_start_tag(releases, platform.lower(), tag[1:], channel)
+        previous_release = next((item for item in releases if start_tag and item.get('tag_name') == start_tag), None)
         notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата публикации (UTC): {published_at}\nКоммит: {commit}\n'
                  f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n' +
-                 user_change_section((Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text(encoding='utf-8')) + '\n' +
+                 user_change_section((Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text(encoding='utf-8'),
+                                     previous_release.get('body') if previous_release else None) + '\n' +
                  known_issues_section(issue_20_open) + '\n' +
                  'Предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')
         if not existing:
