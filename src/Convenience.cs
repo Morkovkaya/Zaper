@@ -147,6 +147,7 @@ public static class Convenience {
   text=text.Replace(Core.Root,"[INSTALL]");text=Regex.Replace(text,@"(?i)[A-Z]:[/\\]Users[/\\][^/\\""<>\r\n]+","[USER]");
   text=Regex.Replace(text,@"(?im)(authorization\s*:\s*)[^\r\n]+","$1[REDACTED]");
   text=Regex.Replace(text,@"(?i)([a-z][a-z0-9+.-]*://)[^/\s@]+@","$1[REDACTED]@");
+  text=Regex.Replace(text,@"(?im)(Proxy включён:[ \t]*)(?:(?:https?://)|(?:https?=))?[^/\s;@=]+:[^/\s;@=]+@","$1[REDACTED]@");
   return Regex.Replace(text,@"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[""']?\s*[=:]\s*)(?:""[^""\r\n]*""|[^\s,;]+)","$1[REDACTED]");
  }
  static string SystemSummary(){var values=new List<string>{"Architecture: "+(Environment.Is64BitOperatingSystem?"x64":"x86"),"CLR: "+Environment.Version};try{using(var key=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")){if(key!=null){values.Add("Windows: "+Convert.ToString(key.GetValue("ProductName","unknown")));string release=Convert.ToString(key.GetValue("DisplayVersion",key.GetValue("ReleaseId","")));if(release!="")values.Add("Windows release: "+release);string build=Convert.ToString(key.GetValue("CurrentBuildNumber","unknown"));string revision=Convert.ToString(key.GetValue("UBR",""));values.Add("Build: "+build+(revision==""?"":"."+revision));}else values.Add("Windows: unavailable");}}catch{values.Add("Windows: unavailable");values.Add("Build: unavailable");}return string.Join("\r\n",values);}
