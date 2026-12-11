@@ -1,4 +1,6 @@
 from pathlib import Path
+import importlib.util
+import re
 import unittest
 
 
@@ -6,6 +8,19 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_platform_readmes_match_published_artifact_versions(self):
+        assembly = (ROOT / 'src' / 'AssemblyInfo.cs').read_text(encoding='utf-8')
+        windows_version = re.search(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)', assembly).group(1)
+        linux_spec = importlib.util.spec_from_file_location('zaper_version', ROOT / 'linux' / 'zaper_version.py')
+        linux_version = importlib.util.module_from_spec(linux_spec)
+        linux_spec.loader.exec_module(linux_version)
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        linux_readme = (ROOT / 'linux' / 'README.md').read_text(encoding='utf-8')
+        self.assertIn(f'Версия **{windows_version}**', readme)
+        self.assertIn(f'**{linux_version.VERSION}**', readme)
+        self.assertIn(linux_version.VERSION, linux_readme.splitlines()[0])
+        self.assertIn(f'Zaper-{linux_version.VERSION}-universal.tar.gz', linux_readme)
+
     def test_cygwin_license_page_has_its_linked_license_texts_offline(self):
         licenses = ROOT / 'vendor' / 'runtime' / 'licenses'
         page = (licenses / 'Cygwin.html').read_text(encoding='utf-8')
