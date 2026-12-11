@@ -50,6 +50,8 @@ class LinuxPackageLicenseTests(unittest.TestCase):
                 f'{base}/zapret2-v1.0.8-source.tar.gz',
                 f'{base}/runtime/licenses/curl.txt',
                 f'{base}/runtime/licenses/Cygwin.html',
+                f'{base}/runtime/licenses/Cygwin-COPYING.txt',
+                f'{base}/runtime/licenses/Cygwin-COPYING.LIB.txt',
                 f'{base}/runtime/licenses/Flowseal-wssize-MIT.txt',
                 f'{base}/runtime/licenses/nghttp2.txt',
                 f'{base}/runtime/licenses/nghttp3.txt',

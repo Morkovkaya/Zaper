@@ -6,6 +6,18 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_cygwin_license_page_has_its_linked_license_texts_offline(self):
+        licenses = ROOT / 'vendor' / 'runtime' / 'licenses'
+        page = (licenses / 'Cygwin.html').read_text(encoding='utf-8')
+        for href, filename, heading in (
+            ('Cygwin-COPYING.txt', 'Cygwin-COPYING.txt', 'GNU GENERAL PUBLIC LICENSE'),
+            ('Cygwin-COPYING.LIB.txt', 'Cygwin-COPYING.LIB.txt', 'GNU LESSER GENERAL PUBLIC LICENSE'),
+        ):
+            self.assertIn(f'href="{href}"', page)
+            text = (licenses / filename).read_text(encoding='utf-8')
+            self.assertIn(heading, text)
+            self.assertIn('Version 3, 29 June 2007', text)
+
     def test_bug_report_template_collects_reproduction_context_and_safe_diagnostics(self):
         template = (ROOT / '.github' / 'ISSUE_TEMPLATE' / 'bug_report.md').read_text(encoding='utf-8')
         for expected in ('Версия Zaper', 'Windows или Linux', 'Шаги воспроизведения', 'Сколько времени работала служба', 'протокол (TCP или UDP)', 'адрес и порт назначения', 'перед перезапуском службы', 'Экспорт диагностики', 'проверьте его содержимое на личные данные', 'пароли, токены'):

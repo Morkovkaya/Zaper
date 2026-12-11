@@ -11,6 +11,9 @@ https://github.com/basil00/WinDivert
 
 Cygwin runtime and supporting DLLs:
 https://cygwin.com/licensing.html
+The Cygwin licensing page links to the included offline GPLv3 and LGPLv3 texts:
+https://cygwin.com/COPYING
+https://cygwin.com/COPYING.LIB
 https://cygwin.com/packages/
 https://cygwin.com/mirrors.html
 https://sourceware.org/git/?p=newlib-cygwin.git

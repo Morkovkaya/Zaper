@@ -26,6 +26,8 @@ REQUIRED_LICENSES = (
     'THIRD_PARTY_NOTICES.md',
     'runtime/licenses/curl.txt',
     'runtime/licenses/Cygwin.html',
+    'runtime/licenses/Cygwin-COPYING.txt',
+    'runtime/licenses/Cygwin-COPYING.LIB.txt',
     'runtime/licenses/Flowseal-wssize-MIT.txt',
     'runtime/licenses/nghttp2.txt',
     'runtime/licenses/nghttp3.txt',
