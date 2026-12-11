@@ -11,8 +11,23 @@ def user_change_notes(changelog):
     return changes
 
 
-def user_change_section(changelog):
+def previous_user_change_notes(release_body):
+    """Extract the user-change bullets from a previously published release."""
+    if not release_body:
+        return []
+    match = re.search(
+        r'(?ms)^Изменения для пользователей:\s*\n(.*?)(?=^Известные проблемы:|^## |^\*\*Full Changelog\*\*|\Z)',
+        release_body,
+    )
+    if not match:
+        return []
+    return re.findall(r'(?m)^-\s+(.+?)\s*$', match.group(1))
+
+
+def user_change_section(changelog, previous_release_body=None):
     changes = user_change_notes(changelog)
+    previously_released = set(previous_user_change_notes(previous_release_body))
+    changes = [change for change in changes if change not in previously_released]
     if not changes:
         return ''
     return 'Изменения для пользователей:\n' + '\n'.join('- ' + change for change in changes)

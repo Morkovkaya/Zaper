@@ -24,9 +24,15 @@ class ChannelReleaseTests(unittest.TestCase):
             root=Path(temp);files={}
             for name in names:
                 path=root/name;path.write_bytes(name.encode());files[name]=path
+            previous=[
+                dict(tag_name='v3.8.33-canary.268',draft=False,prerelease=True,
+                     body='Изменения для пользователей:\n- Уже выпущенная функция.\nИзвестные проблемы:\n- Проверяется.'),
+                dict(tag_name='v3.8.1-linux.8-canary.268',draft=False,prerelease=True,
+                     body='Изменения для пользователей:\n- Уже выпущенная функция.\nИзвестные проблемы:\n- Проверяется.'),
+            ]
             def gh(*args):
                 calls.append(args)
-                if args[0]=='api':return json.dumps([[]])
+                if args[0]=='api':return json.dumps([previous])
                 if args[:2]==('release','upload'):
                     tag=args[2];uploads[tag]=uploads.get(tag,0)+1
                     if uploads[tag]==1:raise RuntimeError('release not found')
@@ -37,17 +43,21 @@ class ChannelReleaseTests(unittest.TestCase):
                     assets=[dict(name=item.name,size=item.stat().st_size,digest='sha256:'+hashlib.sha256(item.read_bytes()).hexdigest()) for item in (artifact,checksum)]
                     return json.dumps(dict(assets=assets))
                 return ''
-            with patch('pathlib.Path.read_text',return_value='# History\n\n## Не выпущено\n- Diagnostics.\n'):
+            with patch('pathlib.Path.read_text',return_value='# History\n\n## Не выпущено\n- Уже выпущенная функция.\n- Новая функция.\n'):
                 with patch.object(channel.time,'sleep') as sleep:
                     result=channel.publish(root,'owner/repo','commit-sha','canary',269,*versions,gh,issue_20_open=True)
         self.assertEqual(result,['v3.8.33-canary.269','v3.8.1-linux.8-canary.269'])
         self.assertEqual(uploads,{'v3.8.33-canary.269':2,'v3.8.1-linux.8-canary.269':2})
         self.assertEqual(sleep.call_count,2)
         self.assertEqual(len([call for call in calls if call[:2]==('release','edit')]),2)
-        create=next(call for call in calls if call[:2]==('release','create'))
-        notes=create[create.index('--notes')+1]
-        self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)',notes)
-        self.assertIn('Причина и исправление не подтверждены',notes)
+        creates=[call for call in calls if call[:2]==('release','create')]
+        self.assertEqual(len(creates),2)
+        for create in creates:
+            notes=create[create.index('--notes')+1]
+            self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)',notes)
+            self.assertIn('Причина и исправление не подтверждены',notes)
+            self.assertIn('Новая функция.',notes)
+            self.assertNotIn('Уже выпущенная функция.',notes)
 
     def test_validate_canary_cli_passes_github_token_to_validator(self):
         output = StringIO()
