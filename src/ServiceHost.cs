@@ -21,9 +21,10 @@ public sealed class EngineService:ServiceBase {
  [DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr handle);
  public EngineService(string name){ServiceName=name;CanStop=true;CanShutdown=true;}
  string StatusFile{get{return Core.PathOf(ServiceName+"-engine-status.json");}}
+ string HealthLogFile{get{return Core.PathOf("engine-health.log");}}
  void Status(bool ready,string error){var process=engine;EngineHealth health=process!=null&&!process.HasExited?EngineHealth.Snapshot(process,engineStartedUtc,DateTime.UtcNow,ready,error):new EngineHealth {PID=process==null?0:process.Id,Ready=ready,Error=error??"",Updated=DateTime.UtcNow.ToString("o")};Core.Write(StatusFile,health);}
  void Log(string text){if(text==null)return;try{BoundedLog.Append(Core.PathOf("engine-service.log"),DateTime.Now.ToString("o")+" "+text);}catch{}}
-  void PublishRuntimeHealth(){if(Interlocked.Exchange(ref publishingHealth,1)!=0)return;try{var process=engine;if(process==null||process.HasExited)return;var health=EngineHealth.Snapshot(process,engineStartedUtc,DateTime.UtcNow,true,"");Core.Write(StatusFile,health);Log(EngineHealth.FormatLogLine(health));}catch(Exception e){Log("HEALTH snapshot failed: "+e.Message);}finally{Interlocked.Exchange(ref publishingHealth,0);}}
+ void PublishRuntimeHealth(){if(Interlocked.Exchange(ref publishingHealth,1)!=0)return;try{var process=engine;if(process==null||process.HasExited)return;var health=EngineHealth.Snapshot(process,engineStartedUtc,DateTime.UtcNow,true,"");Core.Write(StatusFile,health);string line=EngineHealth.FormatLogLine(health);try{BoundedLog.Append(HealthLogFile,DateTime.Now.ToString("o")+" "+line);}catch(Exception e){Log("HEALTH history write failed: "+e.Message);}Log(line);}catch(Exception e){Log("HEALTH snapshot failed: "+e.Message);}finally{Interlocked.Exchange(ref publishingHealth,0);}}
  void StopHealthTimer(){var timer=healthTimer;healthTimer=null;if(timer!=null)using(var done=new ManualResetEvent(false)){if(timer.Dispose(done))done.WaitOne();}}
  internal static bool ShouldRetryStartup(int attempt,int exitCode){return attempt==0&&exitCode==unchecked((int)0xC0000142);}
  protected override void OnStart(string[] args){RequestAdditionalTime(60000);try{
