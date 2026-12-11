@@ -39,11 +39,15 @@ class ChannelReleaseTests(unittest.TestCase):
                 return ''
             with patch('pathlib.Path.read_text',return_value='# History\n\n## Не выпущено\n- Diagnostics.\n'):
                 with patch.object(channel.time,'sleep') as sleep:
-                    result=channel.publish(root,'owner/repo','commit-sha','canary',269,*versions,gh)
+                    result=channel.publish(root,'owner/repo','commit-sha','canary',269,*versions,gh,issue_20_open=True)
         self.assertEqual(result,['v3.8.33-canary.269','v3.8.1-linux.8-canary.269'])
         self.assertEqual(uploads,{'v3.8.33-canary.269':2,'v3.8.1-linux.8-canary.269':2})
         self.assertEqual(sleep.call_count,2)
         self.assertEqual(len([call for call in calls if call[:2]==('release','edit')]),2)
+        create=next(call for call in calls if call[:2]==('release','create'))
+        notes=create[create.index('--notes')+1]
+        self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)',notes)
+        self.assertIn('Причина и исправление не подтверждены',notes)
 
     def test_validate_canary_cli_passes_github_token_to_validator(self):
         output = StringIO()
@@ -144,7 +148,7 @@ class ChannelReleaseTests(unittest.TestCase):
                 return json.dumps([[dict(tag_name='v3.8.29',draft=False,prerelease=False),dict(tag_name='v3.8.1-linux.6',draft=False,prerelease=False)]]) if args[0]=='api' else ''
             changelog='# История изменений\n\n## Не выпущено\n- Восстановление runtime теперь сначала готовит файлы.\n'
             with patch('pathlib.Path.read_text',return_value=changelog):
-                result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh)
+                result=channel.publish(root,'owner/repo','commit-sha','beta',124,'3.8.30-beta.124','3.8.1-linux.7-beta.124',gh,issue_20_open=True)
             self.assertEqual(result,['v3.8.30-beta.124','v3.8.1-linux.7-beta.124'])
             creates=[call for call in calls if call[:2]==('release','create')]
             edits=[call for call in calls if call[:2]==('release','edit')]
@@ -161,6 +165,7 @@ class ChannelReleaseTests(unittest.TestCase):
             self.assertRegex(notes,r'Дата публикации \(UTC\): \d{4}-\d{2}-\d{2}T')
             self.assertNotIn('Дата сборки',notes)
             self.assertIn('Известные проблемы:',notes)
+            self.assertIn('после 13–15 часов работы TCP-соединения перестают устанавливаться',notes)
             self.assertIn('Установщик: '+names[0],notes)
             self.assertIn('Контрольная сумма: SHA256-3.8.30-beta.124.txt',notes)
             self.assertIn('Изменения для пользователей:',notes)

@@ -14,7 +14,7 @@ import urllib.request
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_notes import find_notes_start_tag, user_change_section
+from release_notes import find_notes_start_tag, issue_20_is_open, known_issues_section, user_change_section
 
 WINDOWS_VERSION = re.compile(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)')
 LINUX_VERSION = re.compile(r"VERSION\s*=\s*APP_VERSION\s*\+\s*'(-linux\.\d+)'\s*$", re.M)
@@ -140,7 +140,7 @@ def upload_preview_asset(run, tag, artifact, checksum, repo):
             time.sleep(min(2 ** attempt, 4))
 
 
-def publish(directory, repo, commit, channel, sequence, windows_version, linux_version, run=gh):
+def publish(directory, repo, commit, channel, sequence, windows_version, linux_version, run=gh, issue_20_open=False):
     if channel not in CHANNELS: raise ValueError('Only Canary and Beta are preview channels')
     if not re.fullmatch(r'[1-9]\d{0,7}', str(sequence)): raise ValueError('Invalid preview sequence')
     windows_tag, linux_tag = 'v' + windows_version, 'v' + linux_version
@@ -170,7 +170,8 @@ def publish(directory, repo, commit, channel, sequence, windows_version, linux_v
         notes = (f'Канал: {channel.title()}\nВерсия: {tag[1:]}\nДата публикации (UTC): {published_at}\nКоммит: {commit}\n'
                  f'Установщик: {artifact.name}\nКонтрольная сумма: {checksum.name}\n' +
                  user_change_section((Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text(encoding='utf-8')) + '\n' +
-                 'Известные проблемы: предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')
+                 known_issues_section(issue_20_open) + '\n' +
+                 'Предварительная сборка может содержать ошибки; при сбоях вернитесь на Release.')
         if not existing:
             create_args = ['release', 'create', tag, '--repo', repo, '--target', commit, '--draft', '--prerelease',
                            '--title', title, '--notes', notes]
@@ -202,7 +203,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == 'prepare': result = prepare(args.root, args.channel, args.sequence)
     elif args.command == 'validate-canary': result = validate_canary(args.repo, args.tag, os.environ.get('GH_TOKEN', ''))
-    else: result = publish(args.directory, args.repo, args.commit, args.channel, args.sequence, args.windows_version, args.linux_version)
+    else:
+        issue_20_open = issue_20_is_open(args.repo, gh)
+        result = publish(args.directory, args.repo, args.commit, args.channel, args.sequence, args.windows_version, args.linux_version, issue_20_open=issue_20_open)
     if isinstance(result, dict):
         for key, value in result.items(): print(key + '=' + value)
     else: print(json.dumps(result))

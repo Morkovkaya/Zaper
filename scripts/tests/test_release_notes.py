@@ -41,6 +41,28 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertNotIn('Старое изменение', section)
         self.assertNotIn('Изменения для пользователей:', section)
 
+    def test_known_issue_notes_describe_open_long_run_tcp_report_without_claiming_a_cause(self):
+        notes = release_notes.known_issues_section(issue_20_open=True)
+        self.assertIn('[issue #20](https://github.com/Morkovkaya/Zaper/issues/20)', notes)
+        self.assertIn('13–15 часов', notes)
+        self.assertIn('Причина и исправление не подтверждены', notes)
+        self.assertIn('диагностические данные пока не приложены', notes)
+
+    def test_known_issue_notes_link_to_issues_when_report_is_closed(self):
+        notes = release_notes.known_issues_section(issue_20_open=False)
+        self.assertIn('открытые [Issues](https://github.com/Morkovkaya/Zaper/issues)', notes)
+        self.assertNotIn('issue #20', notes)
+
+    def test_issue_state_is_read_from_the_repository_and_unknown_state_fails_closed(self):
+        calls = []
+        def run(*args):
+            calls.append(args)
+            return 'open\n'
+        self.assertTrue(release_notes.issue_20_is_open('owner/repo', run))
+        self.assertEqual(calls, [('api', 'repos/owner/repo/issues/20', '--jq', '.state')])
+        with self.assertRaisesRegex(RuntimeError, 'known issue #20'):
+            release_notes.issue_20_is_open('owner/repo', lambda *_: '')
+
     def test_windows_stable_notes_ignore_newer_linux_and_preview_releases(self):
         releases = [
             {'tag_name': 'v3.8.1-linux.7', 'draft': False, 'prerelease': False},
